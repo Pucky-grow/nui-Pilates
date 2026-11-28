@@ -1,10 +1,10 @@
 @import "../../styles/member.wxss";
-.next-booking { background: #40563b; color: #fff; }
-.next-label { color: #ecf2e8; font-size: 26rpx; margin-top: 7rpx; }
-.next-time { font-size: 38rpx; font-weight: 700; margin: 8rpx 0; }
+.next-booking { background: #f1f3eb; border: 1rpx solid #dce3d4; }
+.next-label { color: #625d52; font-size: 26rpx; margin-top: 7rpx; }
+.next-time { color: #364b32; font-size: 38rpx; font-weight: 700; margin: 8rpx 0; }
 .booking-actions { display: flex; gap: 14rpx; margin-top: 22rpx; }
 .booking-actions .member-action { flex: 1; }
-.sign-in { background: #fff; color: #364b32; }
+.booking-actions .sign-in { flex: 2; min-height: 88rpx; }
 .booking-time { font-size: 29rpx; color: #40563b; font-weight: 650; padding: 4rpx 0; }
 .history-list { padding-top: 4rpx; padding-bottom: 4rpx; }
 .history-row { padding: 22rpx 0; }

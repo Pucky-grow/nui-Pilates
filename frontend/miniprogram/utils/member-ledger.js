@@ -16,7 +16,8 @@ function ledgerRows(rows, tab) {
     const date = displayTime(dateTime).slice(0, 10) || '日期未记录';
     let group = groups[groups.length - 1];
     if (!group || group.date !== date) {
-      group = { key: date + '-' + groups.length, date, rows: [] };
+      const caption = tab === 'entries' && row.posted_at ? date + ' 入账' : date;
+      group = { key: date + '-' + groups.length, date, caption, rows: [] };
       groups.push(group);
     }
     group.rows.push(presentRow(row, tab));
@@ -34,11 +35,18 @@ function presentRow(row, tab) {
     };
     const businessTime = displayTime(row.business_at);
     const postedTime = displayTime(row.posted_at);
+    const courseTime = displayTime(row.course_start_at);
+    const title = titles[row.kind] || '余额变动';
+    const notes = [];
+    if (courseTime) notes.push('课程时间 ' + courseTime);
+    if (businessTime && businessTime !== courseTime) notes.push('发生于 ' + businessTime);
+    if (row.reversed_by) notes.push('此笔已撤销');
     return {
       id: row.id,
-      title: titles[row.kind] || '余额变动',
+      title: row.course_name ? title + ' · ' + row.course_name : title,
       detail: [bucketNames[row.bucket], '入账后余额 ¥' + money(row.after_fen)].filter(Boolean).join(' · '),
-      note: row.reversed_by ? '此笔已撤销' : businessTime && businessTime.slice(0, 10) !== postedTime.slice(0, 10) ? '发生于 ' + businessTime : '',
+      note: notes.join(' · '),
+      postedText: postedTime.slice(11),
       amount: Number.isFinite(delta) ? (delta < 0 ? '−' : delta > 0 ? '+' : '') + '¥' + money(Math.abs(delta)) : '',
       tone: delta > 0 ? 'credit' : ''
     };
@@ -53,11 +61,15 @@ function presentRow(row, tab) {
   };
   const amount = tab === 'history' ? row.amount_fen : row.late_fen;
   const showsAmount = ['POSTED', 'WAITING_BALANCE', 'REVERSED'].includes(state) && Number(amount) > 0;
+  const note = tab === 'history' ? [outcomes[row.outcome]] : [];
+  if (tab === 'history' && state === 'NO_WALLET_DEBIT' && Number(row.reported_fen) > 0) {
+    note.push('历史登记 ¥' + money(row.reported_fen) + '（本次未扣余额）');
+  }
   return {
     id: row.id || row.booking_id,
     title: row.course_name || (tab === 'history' ? '门店补录课程' : '课程取消费'),
     detail: [displayTime(row.start_at).slice(11), row.coach_name, courseNames[row.course_type]].filter(Boolean).join(' · '),
-    note: tab === 'history' ? outcomes[row.outcome] || '' : '',
+    note: note.filter(Boolean).join(' · '),
     status: states[state] || '',
     amount: showsAmount ? '¥' + money(amount) : '',
     tone: state === 'WAITING_BALANCE' ? 'pending' : state === 'REVERSED' ? 'credit' : ''

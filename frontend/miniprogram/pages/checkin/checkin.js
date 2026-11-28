@@ -17,10 +17,24 @@ Page({
     return http.login().then(() => api.bookingDetail(this.bookingId)).then(booking => {
       this.setData({
         loading: false,
+        courseName: booking.courseName || '',
         checked: booking.status === 'SIGNED_IN' || booking.status === 'COMPLETED',
         canCheckin: booking.canCheckin
       });
     }).catch(error => this.setData({ loading: false, error: error?.message || '无法读取预约，请重试' }));
+  },
+  returnToBooking() {
+    if (!this.bookingId) {
+      wx.switchTab({ url: '/pages/booking/booking' });
+      return;
+    }
+    const pages = getCurrentPages();
+    const previous = pages[pages.length - 2];
+    if (previous?.route === 'pages/booking-detail/booking-detail' && String(previous.id) === String(this.bookingId)) {
+      wx.navigateBack();
+      return;
+    }
+    wx.redirectTo({ url: '/pages/booking-detail/booking-detail?id=' + this.bookingId });
   },
   scan() {
     if (!this.data.canCheckin || this.data.scanning || this.data.submitting) return;

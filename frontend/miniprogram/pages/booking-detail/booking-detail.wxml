@@ -12,6 +12,7 @@
     <view wx:if="{{b.checkinText}}" class="member-card">
       <view class="member-heading">{{b.checkinText}}</view>
       <view wx:if="{{b.checkinText !== '签到已结束'}}" class="member-meta">到店后扫描工作人员出示的签到码。</view>
+      <button wx:if="{{!b.canCheckin && b.checkinText !== '签到已结束'}}" class="member-action quiet refresh-checkin" bindtap="refreshCheckin" disabled="{{cancelling}}">刷新签到状态</button>
     </view>
     <view wx:if="{{b.feeText}}" class="member-card">
       <view class="member-heading">取消约定</view>
