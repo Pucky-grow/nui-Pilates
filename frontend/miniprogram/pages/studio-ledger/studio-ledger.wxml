@@ -19,13 +19,14 @@
   <view wx:if="{{listError}}" class="member-state">{{listError}}<button class="member-action secondary" bindtap="retryRows">重新加载</button></view>
   <view wx:if="{{!listLoading && !listError && !groups.length}}" class="member-state">{{emptyText[tab]}}</view>
   <block wx:for="{{groups}}" wx:for-item="group" wx:key="key">
-    <view class="day-heading">{{group.date}}</view>
+    <view class="day-heading">{{group.caption}}</view>
     <view class="member-card ledger-group">
       <view wx:for="{{group.rows}}" wx:key="id" class="member-line ledger-row">
         <view class="ledger-main">
           <view class="member-heading ledger-title">{{item.title}}</view>
           <view wx:if="{{item.detail}}" class="member-meta">{{item.detail}}</view>
           <view wx:if="{{item.note}}" class="member-meta">{{item.note}}</view>
+          <view wx:if="{{item.postedText}}" class="member-meta">入账时间 {{item.postedText}}</view>
         </view>
         <view wx:if="{{item.amount || item.status}}" class="ledger-value {{item.tone}}">
           <view wx:if="{{item.amount}}" class="ledger-amount">{{item.amount}}</view>

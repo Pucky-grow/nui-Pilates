@@ -13,14 +13,14 @@
     </view>
     <block wx:else>
       <view class="member-card next-booking">
-        <view class="member-between"><text class="next-label">最近一节</text><text class="member-pill">{{statusText[nextBooking.status]}}</text></view>
+        <view class="member-between"><text class="next-label">{{nextBooking.inProgress ? '进行中' : '最近一节'}}</text><text class="member-pill">{{statusText[nextBooking.status]}}</text></view>
         <view class="next-time">{{nextBooking.dayText}} {{nextBooking.timeText}}</view>
         <view class="member-title">{{nextBooking.courseName}}</view>
         <view class="next-label">{{nextBooking.coachName}}<text wx:if="{{nextBooking.classroomName}}"> · {{nextBooking.classroomName}}</text></view>
         <view wx:if="{{nextBooking.checkinText}}" class="next-label">{{nextBooking.checkinText}}</view>
         <view class="booking-actions">
-          <button class="member-action secondary" bindtap="goDetail" data-id="{{nextBooking.id}}">预约详情</button>
           <button wx:if="{{nextBooking.canCheckin}}" class="member-action sign-in" bindtap="checkin">去签到</button>
+          <button class="member-action {{nextBooking.canCheckin ? 'quiet' : 'secondary'}}" bindtap="goDetail" data-id="{{nextBooking.id}}">预约详情</button>
         </view>
       </view>
       <view wx:if="{{upcoming.length}}" class="member-heading member-section">后续预约</view>

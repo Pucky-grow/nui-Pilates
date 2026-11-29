@@ -1,9 +1,9 @@
 @import "../../styles/member.wxss";
-.balance { background: #40563b; color: #fff; }
+.balance { background: #f1f3eb; border: 1rpx solid #dce3d4; }
 .balance-grid { display: flex; flex-wrap: wrap; gap: 18rpx; margin-top: 12rpx; }
 .balance-item { flex: 1; min-width: 220rpx; overflow-wrap: anywhere; }
-.balance-amount { font-weight: 700; font-size: 54rpx; line-height: 1.2; }
-.balance-meta { font-size: 26rpx; color: #e6efe2; margin-top: 8rpx; }
+.balance-amount { color: #364b32; font-weight: 700; font-size: 54rpx; line-height: 1.2; }
+.balance-meta { font-size: 26rpx; color: #4f6048; margin-top: 8rpx; }
 .balance-meta button { margin-top: 14rpx; }
 .ledger-note { margin: 0 4rpx 14rpx; }
 .day-heading { margin: 20rpx 0 10rpx 6rpx; color: #625d52; font-weight: 600; font-size: 26rpx; }

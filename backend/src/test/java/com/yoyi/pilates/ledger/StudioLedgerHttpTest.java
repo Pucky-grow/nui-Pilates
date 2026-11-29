@@ -133,9 +133,26 @@ class StudioLedgerHttpTest extends BookingFixture {
         assertFalse(history.get(0).has("reason"));
         assertEquals(0, ok("GET", "/api/my/lesson-history?before=" + lesson, memberToken, null, null).size());
         assertEquals(21_600, ok("GET", "/api/my/wallet", memberToken, null, null).path("balance_fen").asLong());
+        var entries = ok("GET", "/api/my/wallet/entries", memberToken, null, null);
+        var courseEntry = entries.get(0);
+        assertEquals("COURSE", courseEntry.path("kind").asText());
+        assertEquals("历史私教", courseEntry.path("course_name").asText());
+        assertEquals(java.time.LocalDateTime.parse(history.get(0).path("start_at").asText()),
+                java.time.LocalDateTime.parse(courseEntry.path("course_start_at").asText()));
+        assertFalse(courseEntry.has("reason"));
+        assertFalse(courseEntry.has("source_id"));
+        var olderEntries = ok("GET", "/api/my/wallet/entries?before=" + courseEntry.path("id").asLong(),
+                memberToken, null, null);
+        assertEquals("TOPUP", olderEntries.get(0).path("kind").asText());
+        assertTrue(olderEntries.get(0).path("course_name").isNull() || olderEntries.get(0).path("course_name").isMissingNode());
         members.ensureMember(userId);
         assertEquals(0, ok("GET", "/api/my/lesson-history?memberId=" + memberId, memberToken(userId), null, null).size());
+        assertEquals(0, ok("GET", "/api/my/wallet/entries?memberId=" + memberId, memberToken(userId), null, null).size());
         post(path + "/lessons/" + lesson + "/reverse", admin, Map.of("reason", "核对后冲正"));
+        var reversal = ok("GET", "/api/my/wallet/entries", memberToken, null, null).get(0);
+        assertEquals("REVERSAL", reversal.path("kind").asText());
+        assertEquals("历史私教", reversal.path("course_name").asText());
+        assertEquals(courseEntry.path("course_start_at"), reversal.path("course_start_at"));
         assertEquals(30_000, balance(admin, path));
         assertEquals("REVERSED", ok("GET", "/api/my/lesson-history", memberToken, null, null).get(0).path("settlement").asText());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM booking", Integer.class));
@@ -364,6 +381,10 @@ class StudioLedgerHttpTest extends BookingFixture {
         } finally { pool.shutdownNow(); }
         assertEquals(19_600, balance(admin, path));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM studio_wallet_entry WHERE kind='CANCELLATION'", Integer.class));
+        var feeEntry = ok("GET", "/api/my/wallet/entries", memberToken(uid), null, null).get(0);
+        assertEquals("CANCELLATION", feeEntry.path("kind").asText());
+        assertEquals("测试课", feeEntry.path("course_name").asText());
+        assertFalse(feeEntry.path("course_start_at").asText().isBlank());
         post(ROOT + "/late-fee-grants/" + staff.id(), admin, Map.of("enabled", false));
         assertEquals(40300, call("POST", fee, staff.token(), charge, UUID.randomUUID().toString()).path("code").asInt());
     }

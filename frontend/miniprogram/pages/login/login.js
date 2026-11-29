@@ -21,7 +21,7 @@ Page({
   },
   onUsername(e) { this.setData({ username: e.detail.value }); },
   onPassword(e) { this.setData({ password: e.detail.value }); },
-  toggleAgree() { this.setData({ agreed: !this.data.agreed }); },
+  onAgreementChange(e) { this.setData({ agreed: e.detail.value.includes('policy') }); },
   toggleStaffLogin() { this.setData({ showStaffLogin: !this.data.showStaffLogin }); },
   openClaim() {
     if (this.requireAgree()) wx.navigateTo({ url: '/pages/offline-claim/offline-claim' });

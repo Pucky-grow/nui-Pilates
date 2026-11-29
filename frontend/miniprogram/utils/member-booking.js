@@ -28,12 +28,15 @@ function bookingGroups(items, now = Date.now()) {
   };
 }
 
-function checkinHint(booking, now = Date.now()) {
+function checkinOpensAt(booking) {
+  return studioTimestamp(booking.courseDate, booking.startTime) - 30 * 60000;
+}
+
+function checkinHint(booking, now) {
   if (booking.status !== 'BOOKED') return '';
   if (booking.canCheckin) return '现在可以签到';
-  const start = studioTimestamp(booking.courseDate, booking.startTime);
-  if (!Number.isFinite(start)) return '';
-  const open = start - 30 * 60000;
+  const open = checkinOpensAt(booking);
+  if (!Number.isFinite(open)) return '';
   if (open > now) {
     const openedAt = new Date(open + 8 * 3600000).toISOString();
     const date = openedAt.slice(0, 10);
@@ -59,12 +62,15 @@ function feeHint(booking) {
   }[terms.state] || '';
 }
 
-function bookingDisplay(booking) {
+function bookingDisplay(booking, now = Date.now()) {
+  const started = studioTimestamp(booking.courseDate, booking.startTime) <= now;
+  const active = studioTimestamp(booking.courseDate, booking.endTime) > now;
   return {
     ...booking,
-    dayText: dateLabel(booking.courseDate),
+    dayText: dateLabel(booking.courseDate, now),
+    inProgress: started && active,
     timeText: [booking.startTime, booking.endTime].filter(Boolean).map(time => time.slice(0, 5)).join(' – '),
-    checkinText: checkinHint(booking),
+    checkinText: checkinHint(booking, now),
     feeText: feeHint(booking)
   };
 }
@@ -79,4 +85,4 @@ function scheduleDisplay(schedule) {
   };
 }
 
-module.exports = { bookingGroups, bookingDisplay, scheduleDisplay, difficultyLabels, typeLabels };
+module.exports = { bookingGroups, bookingDisplay, scheduleDisplay, difficultyLabels, typeLabels, checkinOpensAt };

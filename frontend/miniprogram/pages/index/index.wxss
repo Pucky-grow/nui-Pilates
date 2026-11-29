@@ -1,15 +1,14 @@
 @import "../../styles/member.wxss";
-.home-intro { padding: 8rpx 0 24rpx; }
-.home-intro .member-meta { margin-top: 6rpx; }
-.next-class { background: #40563b; color: #fff; padding: 32rpx; }
-.next-caption, .next-meta { color: #ecf2e8; font-size: 26rpx; }
-.next-time { font-size: 42rpx; font-weight: 700; margin-top: 6rpx; }
+.next-class { background: #f1f3eb; border: 1rpx solid #dce3d4; padding: 32rpx; }
+.next-caption { color: #40563b; font-size: 27rpx; font-weight: 650; }
+.next-meta { color: #625d52; font-size: 26rpx; }
+.next-time { color: #364b32; font-size: 46rpx; font-weight: 700; margin-top: 8rpx; }
 .next-name { font-size: 32rpx; font-weight: 650; margin-top: 4rpx; }
 .next-meta { margin-top: 6rpx; }
 .next-actions, .home-actions { display: flex; gap: 14rpx; }
 .next-actions { margin-top: 24rpx; }
 .next-actions .member-action { flex: 1; }
-.checkin-action { background: #fff; color: #364b32; }
+.next-actions .checkin-action { flex: 2; min-height: 88rpx; }
 .home-actions { margin-bottom: 20rpx; }
 .home-actions .member-action { flex: 1; }
 .available-row, .open-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 20rpx 0; }

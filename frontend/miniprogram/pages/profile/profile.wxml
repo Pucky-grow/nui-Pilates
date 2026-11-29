@@ -21,19 +21,22 @@
     <view class="coach-entry-title">教练工作台</view><text class="coach-entry-arrow">›</text>
   </view>
 
-  <view wx:if="{{studioLedger}}" class="member-card wallet-card">
-    <view class="member-between">
-      <view class="member-heading">可用余额</view>
-      <text class="wallet-link" bindtap="goLedger">余额与账单 ›</text>
-    </view>
-    <view wx:if="{{walletLoading}}" class="wallet-meta">正在读取余额…</view>
-    <view wx:elif="{{walletError}}" class="wallet-meta" bindtap="loadWallet">余额暂时无法读取 · 重试</view>
-    <view wx:else class="wallet-accounts">
-      <view wx:for="{{accounts}}" wx:key="bucket" class="wallet-account">
-        <view class="wallet-amount">{{item.amount}}</view>
-        <view class="wallet-meta">{{item.name}}</view>
+  <view wx:if="{{studioLedger}}" class="wallet-panel">
+    <button class="member-card wallet-card" bindtap="goLedger">
+      <view class="member-between">
+        <view class="member-heading">可用余额</view>
+        <text class="wallet-link">余额与账单 ›</text>
       </view>
-    </view>
+      <view wx:if="{{walletLoading}}" class="wallet-meta">正在读取余额…</view>
+      <view wx:elif="{{walletError}}" class="wallet-meta">余额暂时无法读取</view>
+      <view wx:else class="wallet-accounts">
+        <view wx:for="{{accounts}}" wx:key="bucket" class="wallet-account">
+          <view class="wallet-amount">{{item.amount}}</view>
+          <view class="wallet-meta">{{item.name}}</view>
+        </view>
+      </view>
+    </button>
+    <button wx:if="{{walletError}}" class="member-action quiet wallet-retry" bindtap="loadWallet">重试读取余额</button>
   </view>
   <view wx:elif="{{walletError}}" class="member-meta wallet-retry" bindtap="loadWallet">余额服务暂时无法读取 · 重试</view>
 
@@ -48,12 +51,20 @@
     <view class="member-line member-between" bindtap="goMessage"><text>消息中心</text><text class="member-meta">{{unread ? unread + ' 条未读 ›' : '›'}}</text></view>
     <view class="member-line member-between" bindtap="goAssessment"><text>身体评估</text><text class="member-meta">›</text></view>
     <view class="member-line member-between" bindtap="goReviews"><text>课程评价</text><text class="member-meta">›</text></view>
-    <view class="member-line member-between" bindtap="goPackages"><text>我的课包</text><text class="member-meta">›</text></view>
-    <view class="member-line member-between" bindtap="goOrders"><text>历史订单</text><text class="member-meta">›</text></view>
-    <view class="member-line member-between" bindtap="goCoupons"><text>优惠券</text><text class="member-meta">›</text></view>
-    <view class="member-line member-between" bindtap="goPoints"><text>积分</text><text class="member-meta">{{points == null ? '›' : points + ' ›'}}</text></view>
     <view class="member-line member-between" bindtap="goInvite"><text>邀请好友</text><text class="member-meta">›</text></view>
     <view class="member-line member-between" bindtap="goFeedback"><text>意见反馈</text><text class="member-meta">›</text></view>
+  </view>
+
+  <view class="member-heading member-section">课包与权益</view>
+  <view class="member-card benefits-card">
+    <view class="benefit-row">
+      <button class="member-action quiet" bindtap="goPackages">我的课包</button>
+      <button class="member-action quiet" bindtap="goOrders">历史订单</button>
+    </view>
+    <view class="member-line benefit-row">
+      <button class="member-action quiet" bindtap="goCoupons">优惠券</button>
+      <button class="member-action quiet" bindtap="goPoints">{{points == null ? '积分' : '积分 · ' + points}}</button>
+    </view>
   </view>
 
   <view class="member-heading member-section">账户设置</view>

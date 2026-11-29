@@ -3,11 +3,13 @@
 .user-avatar { width: 108rpx; height: 108rpx; }
 .user-info { min-width: 0; }
 .edit-hint { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 7rpx; font-size: 25rpx; }
-.wallet-card { background: #40563b; color: #fff; }
-.wallet-link, .wallet-meta { color: #e6efe2; font-size: 26rpx; }
+.wallet-panel { margin-bottom: 20rpx; }
+.wallet-card { display: block; width: 100%; box-sizing: border-box; margin: 0; border: 1rpx solid #dce3d4; background: #f1f3eb; color: #39352f; line-height: 1.4; text-align: left; }
+.wallet-card::after { border: 0; }
+.wallet-link, .wallet-meta { color: #4f6048; font-size: 26rpx; }
 .wallet-accounts { display: flex; flex-wrap: wrap; gap: 20rpx; margin-top: 14rpx; }
 .wallet-account { flex: 1; min-width: 215rpx; overflow-wrap: anywhere; }
-.wallet-amount { font-size: 48rpx; line-height: 1.2; font-weight: 700; }
+.wallet-amount { color: #364b32; font-size: 48rpx; line-height: 1.2; font-weight: 700; }
 .wallet-meta, .wallet-retry { margin-top: 8rpx; }
 .shortcuts { display: flex; flex-wrap: wrap; gap: 12rpx; padding: 0; background: transparent; }
 .shortcuts button { flex: 1; min-width: 155rpx; }
@@ -28,3 +30,7 @@
 .char-count { text-align: right; font-size: 22rpx; color: var(--text-light); margin: 8rpx 0 8rpx; }
 .modal-btns { display: flex; gap: 16rpx; margin-top: 24rpx; }
 .modal-btns .btn-plain, .modal-btns .btn-primary { flex: 1; }
+.benefits-card { padding: 6rpx 24rpx; }
+.benefit-row { display: flex; }
+.benefit-row button { flex: 1; margin: 0; min-height: 88rpx; }
+.benefit-row + .benefit-row { border-top: 1rpx solid #e9e5dc; }
