@@ -2,9 +2,11 @@ const api = require('../../services/api');
 const http = require('../../utils/request');
 const { bookingGroups, bookingDisplay, scheduleDisplay, typeLabels } = require('../../utils/member-booking');
 
+const defaultSlogan = '让身体回到\n更舒展的状态';
+
 Page({
   data: {
-    banners: [], hotCourses: [], coaches: [], articles: [], studio: null, slogan: '让身体回到更舒展的状态',
+    banners: [], hotCourses: [], coaches: [], articles: [], studio: null, slogan: defaultSlogan,
     nextBooking: null, available: [], planLoading: true, planError: '', contentError: ''
   },
   onShow() {
@@ -46,14 +48,19 @@ Page({
         this.setData({
           banners: (data.banners || []).filter(item => item.imageUrl || item.title || item.subtitle),
           hotCourses: [...hotCourses.values()],
-          coaches: (data.coaches || []).filter(item => item.enabled !== false && item.enabled !== 0 && item.coachId && item.coachName),
+          coaches: (data.coaches || [])
+            .filter(item => item.enabled !== false && item.enabled !== 0 && item.coachId && item.coachName)
+            .map(item => ({ ...item, initial: Array.from(item.coachName.trim())[0] || '' })),
           articles: data.articles || []
         });
       }).catch(() => {
         if (request === this.contentRequest) this.setData({ contentError: '门店内容暂时无法加载' });
       }),
       api.studio().then(studio => {
-        if (request === this.contentRequest && studio) this.setData({ studio, slogan: studio.slogan || this.data.slogan });
+        if (request === this.contentRequest && studio) {
+          const slogan = studio.slogan ? studio.slogan.replace(/([，。])\s*(?=\S)/, '$1\n') : defaultSlogan;
+          this.setData({ studio, slogan });
+        }
       }).catch(() => {})
     ]);
   },

@@ -1,19 +1,39 @@
-<view class="page" wx:if="{{studio}}">
-  <view class="card center">
-    <view class="brand">{{studio.name}}</view>
-    <view class="muted">{{studio.slogan}}</view>
+<view class="member-page about-page">
+  <view class="studio-hero">
+    <image class="studio-photo" src="/assets/cover/pilates-reformer.jpg" mode="aspectFill" />
+    <view class="studio-brand">
+      <view class="studio-name">{{studio.name || '优仪普拉提'}}</view>
+      <view wx:if="{{studio.slogan}}" class="studio-slogan">{{studio.slogan}}</view>
+    </view>
   </view>
-  <view class="card" wx:if="{{studio.intro}}">
-    <view class="section-title">门店介绍</view>
-    <view class="intro">{{studio.intro}}</view>
+
+  <view wx:if="{{loading}}" class="member-card member-state">正在加载工作室信息…</view>
+  <view wx:elif="{{error}}" class="member-card member-state">
+    工作室信息暂时无法加载
+    <button class="member-action secondary" bindtap="load">重试</button>
   </view>
-  <view class="card">
-    <view class="row"><text>营业时间</text><text>{{studio.hours}}</text></view>
-    <view class="row"><text>联系电话</text><text bindtap="call">{{studio.phone}}</text></view>
-    <view class="row"><text>工作室地址</text><text>{{studio.address}}</text></view>
-  </view>
-  <view class="footer">
-    <button class="btn-primary" bindtap="navigate">一键导航</button>
-    <button class="btn-plain" bindtap="contact">联系客服</button>
-  </view>
+  <block wx:else>
+    <view wx:if="{{studio.hours || studio.address || studio.phone}}" class="member-card studio-details">
+      <view class="member-heading">到店信息</view>
+      <view wx:if="{{studio.hours}}" class="member-line studio-detail">
+        <text class="detail-label">营业时间</text>
+        <text class="detail-value">{{studio.hours}}</text>
+      </view>
+      <view wx:if="{{studio.address}}" class="member-line studio-detail">
+        <text class="detail-label">工作室地址</text>
+        <text class="detail-value">{{studio.address}}</text>
+      </view>
+      <view wx:if="{{studio.phone}}" class="member-line studio-detail studio-phone">
+        <text class="detail-label">联系电话</text>
+        <text class="detail-value phone-number">{{studio.phone}}</text>
+        <button class="member-action secondary call-button" bindtap="call">拨打</button>
+      </view>
+    </view>
+    <view wx:else class="member-card member-state">到店信息暂未公布</view>
+
+    <view wx:if="{{studio.intro}}" class="member-card studio-intro">
+      <view class="member-heading">门店介绍</view>
+      <text class="intro-text">{{studio.intro}}</text>
+    </view>
+  </block>
 </view>
