@@ -1,53 +1,39 @@
-<view class="member-page home-page">
-  <view class="home-intro">
-    <image class="home-intro-photo" src="/assets/cover/pilates-reformer.jpg" mode="aspectFill" />
-    <view class="home-intro-copy">{{slogan}}</view>
+<view class="member-page">
+  <view wx:if="{{planLoading}}" class="member-card member-state">正在查看上课安排…</view>
+  <view wx:elif="{{planError}}" class="member-card member-state">
+    {{planError}}<button class="member-action secondary" bindtap="loadPlans">重新加载</button>
+    <button class="member-action quiet" bindtap="goCourse">查看课表</button>
+  </view>
+  <view wx:elif="{{nextBooking}}" class="member-card next-class">
+    <view class="member-between">
+      <view class="next-caption">{{nextBooking.inProgress ? '正在上课' : '下次上课'}}</view>
+      <text wx:if="{{nextBooking.status === 'SIGNED_IN'}}" class="member-pill">已签到</text>
+    </view>
+    <view class="next-time">{{nextBooking.dayText}} {{nextBooking.timeText}}</view>
+    <view class="next-name">{{nextBooking.courseName}}</view>
+    <view class="next-meta">{{nextBooking.coachName}}<text wx:if="{{nextBooking.classroomName}}"> · {{nextBooking.classroomName}}</text></view>
+    <view wx:if="{{nextBooking.checkinText}}" class="next-meta">{{nextBooking.checkinText}}</view>
+    <view class="next-actions">
+      <button wx:if="{{nextBooking.canCheckin}}" class="member-action checkin-action" bindtap="checkin">去签到</button>
+      <button class="member-action {{nextBooking.canCheckin ? 'quiet' : 'secondary'}}" bindtap="goBooking">预约详情</button>
+    </view>
+  </view>
+  <view wx:else class="member-card available-card">
+    <view class="member-heading">最近可约</view>
+    <view wx:if="{{!available.length}}" class="member-meta no-slot">近 7 天暂无可约场次</view>
+    <view wx:for="{{available}}" wx:key="id" class="member-line available-row" bindtap="goSchedule" data-id="{{item.id}}">
+      <view>
+        <view class="row-title">{{item.courseName}}</view>
+        <view class="member-meta">{{item.dayText}} {{item.timeText}}<text wx:if="{{item.coachName}}"> · {{item.coachName}}</text></view>
+      </view>
+      <text class="member-pill">剩 {{item.remaining}} 席</text>
+    </view>
+    <button class="member-action" bindtap="goCourse">查看完整课表</button>
   </view>
 
-  <view class="member-card plan-card">
-    <block wx:if="{{nextBooking}}">
-      <view class="member-between">
-        <view class="home-heading">{{nextBooking.inProgress ? '正在上课' : '下次上课'}}</view>
-        <text wx:if="{{nextBooking.status === 'SIGNED_IN'}}" class="member-pill">已签到</text>
-      </view>
-      <view class="next-name">{{nextBooking.courseName}}</view>
-      <view class="next-time">{{nextBooking.dayText}} {{nextBooking.timeText}}</view>
-      <view wx:if="{{nextBooking.coachName || nextBooking.classroomName}}" class="member-meta">
-        {{nextBooking.coachName}}<text wx:if="{{nextBooking.coachName && nextBooking.classroomName}}"> · </text>{{nextBooking.classroomName}}
-      </view>
-      <view wx:if="{{nextBooking.checkinText}}" class="member-meta checkin-hint">{{nextBooking.checkinText}}</view>
-      <view class="plan-actions">
-        <button wx:if="{{nextBooking.canCheckin}}" class="member-action plan-primary" bindtap="checkin">去签到</button>
-        <button class="member-action {{nextBooking.canCheckin ? 'secondary' : 'plan-primary'}}" bindtap="goBooking">预约详情</button>
-      </view>
-      <view class="plan-actions plan-shortcuts">
-        <button class="member-action quiet" bindtap="goCourse">查看课表</button>
-        <button class="member-action quiet" bindtap="goPrivate">私教预约</button>
-      </view>
-    </block>
-    <block wx:else>
-      <view class="home-heading">{{available.length ? '最近可约' : '上课安排'}}</view>
-      <view wx:if="{{planLoading}}" class="member-meta plan-status">正在加载上课安排…</view>
-      <view wx:elif="{{planError}}" class="member-between plan-status">
-        <text class="member-meta">{{planError}}</text>
-        <button class="member-action quiet home-text-action" bindtap="loadPlans">重试</button>
-      </view>
-      <view wx:elif="{{!available.length}}" class="member-meta plan-status">未来 7 天暂无可约场次</view>
-      <view wx:else class="schedule-list">
-        <view wx:for="{{available}}" wx:key="id" class="member-line home-row schedule-row" hover-class="home-row-pressed" bindtap="goSchedule" data-id="{{item.id}}">
-          <view class="home-row-copy">
-            <view class="row-title">{{item.courseName}}</view>
-            <view class="member-meta">{{item.dayText}} {{item.timeText}}<text wx:if="{{item.coachName}}"> · {{item.coachName}}</text></view>
-          </view>
-          <text class="member-pill">剩 {{item.remaining}} 席</text>
-          <view class="home-chevron" />
-        </view>
-      </view>
-      <view class="plan-actions">
-        <button class="member-action plan-primary" bindtap="goCourse">查看完整课表</button>
-        <button class="member-action secondary" bindtap="goPrivate">私教预约</button>
-      </view>
-    </block>
+  <view class="home-actions">
+    <button wx:if="{{nextBooking}}" class="member-action secondary" bindtap="goCourse">浏览课表</button>
+    <button class="member-action secondary" bindtap="goPrivate">私教预约</button>
   </view>
 
   <swiper wx:if="{{banners.length}}" class="home-banner" indicator-dots="{{banners.length > 1}}" indicator-active-color="#fff">
@@ -60,53 +46,42 @@
     </swiper-item>
   </swiper>
 
-  <view wx:if="{{hotCourses.length}}" class="home-section">
-    <view class="home-heading home-section-heading">推荐课程</view>
-    <view class="member-card home-list">
-      <view wx:for="{{hotCourses}}" wx:key="courseId" class="member-line home-row" hover-class="home-row-pressed" bindtap="goCourseDetail" data-id="{{item.courseId}}">
-        <view class="home-row-copy">
-          <view class="row-title">{{item.courseName}}</view>
-          <view wx:if="{{item.typeText}}" class="member-meta">{{item.typeText}}</view>
-        </view>
-        <view class="home-chevron" />
+  <block wx:if="{{hotCourses.length}}">
+    <view class="member-heading member-section">门店推荐</view>
+    <view class="member-card compact-list">
+      <view wx:for="{{hotCourses}}" wx:key="courseId" class="member-line open-row" bindtap="goCourseDetail" data-id="{{item.courseId}}">
+        <text class="row-title">{{item.courseName}}</text><text class="member-meta">{{item.typeText}} ›</text>
       </view>
     </view>
-  </view>
+  </block>
 
-  <view wx:if="{{coaches.length}}" class="home-section">
-    <view class="member-between home-section-heading">
-      <view class="home-heading">教练团队</view>
-      <button class="member-action quiet home-text-action" bindtap="goCoaches">全部教练</button>
+  <block wx:if="{{coaches.length}}">
+    <view class="member-between member-section">
+      <view class="member-heading">教练团队</view><text class="member-meta" bindtap="goCoaches">全部教练 ›</text>
     </view>
-    <view class="member-card home-list">
-      <view wx:for="{{coaches}}" wx:key="coachId" class="member-line home-row" hover-class="home-row-pressed" bindtap="goCoach" data-id="{{item.coachId}}">
-        <image wx:if="{{item.avatar}}" class="avatar coach-avatar" src="{{item.avatar}}" mode="aspectFill" />
-        <view wx:else class="avatar coach-avatar coach-avatar-fallback">{{item.initial}}</view>
-        <view class="home-row-copy">
+    <scroll-view scroll-x class="coach-scroll">
+      <view class="coach-list">
+        <view wx:for="{{coaches}}" wx:key="coachId" class="member-card coach-card" bindtap="goCoach" data-id="{{item.coachId}}">
+          <image wx:if="{{item.avatar}}" class="avatar coach-avatar" src="{{item.avatar}}" mode="aspectFill" />
+          <view wx:else class="avatar coach-avatar coach-avatar-fallback">{{item.coachName}}</view>
           <view class="row-title">{{item.coachName}}</view>
           <view wx:if="{{item.coachTitle}}" class="member-meta">{{item.coachTitle}}</view>
         </view>
-        <view class="home-chevron" />
       </view>
-    </view>
-  </view>
+    </scroll-view>
+  </block>
 
-  <view wx:if="{{articles.length}}" class="home-section">
-    <view class="home-heading home-section-heading">普拉提知识</view>
-    <view class="member-card home-list">
-      <view wx:for="{{articles}}" wx:key="id" class="member-line home-row" hover-class="home-row-pressed" bindtap="goArticle" data-id="{{item.id}}">
-        <text class="row-title home-row-copy">{{item.title}}</text>
-        <view class="home-chevron" />
+  <block wx:if="{{articles.length}}">
+    <view class="member-heading member-section">普拉提知识</view>
+    <view class="member-card compact-list">
+      <view wx:for="{{articles}}" wx:key="id" class="member-line open-row" bindtap="goArticle" data-id="{{item.id}}">
+        <text class="row-title">{{item.title}}</text><text class="member-meta">›</text>
       </view>
     </view>
-  </view>
+  </block>
   <button wx:if="{{contentError}}" class="member-action quiet content-retry" bindtap="loadContent">{{contentError}} · 重试</button>
-
-  <view class="home-row studio-row" hover-class="home-row-pressed" bindtap="goAbout">
-    <view class="home-row-copy">
-      <view class="row-title">工作室信息</view>
-      <view wx:if="{{studio.address}}" class="member-meta">{{studio.address}}</view>
-    </view>
-    <view class="home-chevron" />
+  <view class="member-card open-row studio-row" bindtap="goAbout">
+    <view><view class="row-title">工作室信息</view><view class="member-meta">{{studio.address || slogan}}</view></view>
+    <text class="member-meta">›</text>
   </view>
 </view>

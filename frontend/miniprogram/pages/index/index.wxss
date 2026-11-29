@@ -1,88 +1,29 @@
 @import "../../styles/member.wxss";
-
-.home-page { padding-top: 16rpx; }
-.home-intro {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 186rpx;
-  margin-bottom: 18rpx;
-  border-radius: 26rpx;
-  overflow: hidden;
-  background: #334836;
-}
-.home-intro-photo { position: absolute; top: 0; right: 0; width: 48%; height: 100%; }
-.home-intro-copy {
-  position: relative;
-  box-sizing: border-box;
-  width: 52%;
-  padding: 22rpx 28rpx;
-  color: #fbf7ee;
-  white-space: pre-line;
-  font-size: 37rpx;
-  font-weight: 650;
-  line-height: 1.36;
-}
-.home-heading { font-size: 32rpx; font-weight: 650; line-height: 1.35; }
-.plan-card, .home-list { border: 1rpx solid #e8e5db; border-radius: 24rpx; }
-.plan-card { padding: 26rpx; margin-bottom: 0; }
-.plan-status { margin: 10rpx 0 0; }
-.plan-actions { display: flex; gap: 12rpx; margin-top: 22rpx; }
-.plan-actions .member-action {
-  flex: 1;
-  min-width: 0;
-  min-height: 84rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 14rpx 12rpx;
-}
-.plan-actions .plan-primary { flex: 1.4; background: #334836; }
-.plan-shortcuts { margin: 16rpx 0 -10rpx; border-top: 1rpx solid #e9e5dc; }
-.plan-shortcuts .member-action { margin-top: 4rpx; }
-.next-name { margin-top: 12rpx; font-size: 36rpx; font-weight: 700; line-height: 1.35; }
-.next-time { margin-top: 8rpx; color: #334836; font-size: 29rpx; font-weight: 600; }
-.checkin-hint { margin-top: 8rpx; }
-.schedule-list { margin-top: 8rpx; }
-.home-section, .home-banner, .studio-row { margin-top: 24rpx; }
-.home-section-heading { margin-bottom: 12rpx; }
-.home-list { padding: 0 24rpx; margin-bottom: 0; }
-.home-text-action { flex-shrink: 0; min-height: 64rpx; padding: 9rpx 0 9rpx 14rpx; }
-.home-row {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  min-height: 94rpx;
-  padding: 16rpx 0;
-}
-.home-row-pressed { background: #f0f2e9; }
-.home-row-copy { flex: 1; min-width: 0; overflow-wrap: break-word; }
-.row-title { color: #39352f; font-size: 29rpx; font-weight: 600; line-height: 1.4; }
-.schedule-row .member-pill { flex-shrink: 0; }
-.home-chevron {
-  flex-shrink: 0;
-  width: 12rpx;
-  height: 12rpx;
-  margin-right: 4rpx;
-  border-top: 2rpx solid #5f7057;
-  border-right: 2rpx solid #5f7057;
-  transform: rotate(45deg);
-}
-.home-banner { height: 234rpx; border-radius: 22rpx; overflow: hidden; }
+.next-class { background: #f1f3eb; border: 1rpx solid #dce3d4; padding: 32rpx; }
+.next-caption { color: #40563b; font-size: 27rpx; font-weight: 650; }
+.next-meta { color: #625d52; font-size: 26rpx; }
+.next-time { color: #364b32; font-size: 46rpx; font-weight: 700; margin-top: 8rpx; }
+.next-name { font-size: 32rpx; font-weight: 650; margin-top: 4rpx; }
+.next-meta { margin-top: 6rpx; }
+.next-actions, .home-actions { display: flex; gap: 14rpx; }
+.next-actions { margin-top: 24rpx; }
+.next-actions .member-action { flex: 1; }
+.next-actions .checkin-action { flex: 2; min-height: 88rpx; }
+.home-actions { margin-bottom: 20rpx; }
+.home-actions .member-action { flex: 1; }
+.available-row, .open-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 20rpx 0; }
+.available-row .member-pill { flex-shrink: 0; }
+.no-slot { margin: 10rpx 0 20rpx; }
+.row-title { color: #39352f; font-size: 28rpx; font-weight: 600; }
+.home-banner { height: 234rpx; border-radius: 22rpx; overflow: hidden; margin-bottom: 20rpx; }
 .banner-slide { position: relative; background: #40563b; }
 .banner-img { width: 100%; height: 100%; display: block; }
-.banner-copy {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: linear-gradient(transparent, rgba(28, 40, 26, .85));
-  color: #fff;
-  padding: 36rpx 26rpx 27rpx;
-}
-.banner-subtitle { margin-top: 4rpx; font-size: 25rpx; }
-.coach-avatar { flex-shrink: 0; width: 76rpx; height: 76rpx; }
-.studio-row { padding: 22rpx 26rpx; border-radius: 24rpx; background: #e9eee2; }
-.studio-row.home-row-pressed { background: #dfe7d5; }
-.content-retry { margin: 14rpx auto 0; }
+.banner-copy { position: absolute; inset: auto 0 0; background: linear-gradient(transparent, rgba(28, 40, 26, .85)); color: #fff; padding: 36rpx 26rpx 27rpx; }
+.banner-subtitle { margin-top: 4rpx; color: #fff; font-size: 25rpx; }
+.compact-list { padding: 4rpx 26rpx; }
+.coach-scroll { white-space: nowrap; }
+.coach-list { display: inline-flex; gap: 14rpx; }
+.coach-card { min-width: 160rpx; max-width: 240rpx; text-align: center; white-space: normal; margin-bottom: 0; }
+.coach-avatar { width: 88rpx; height: 88rpx; margin: 0 auto 8rpx; }
+.studio-row { margin-top: 20rpx; padding: 24rpx 28rpx; }
+.content-retry { margin: 12rpx auto; }
