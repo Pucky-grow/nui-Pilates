@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -420,6 +421,50 @@ class StudioLedgerHttpTest extends BookingFixture {
         assertEquals(0, afterReverse.at("/courseConsumption/total").asInt());
         assertEquals(1000, afterReverse.at("/netReceipts/total").asInt());
         assertEquals(100_000, balance(admin, member));
+    }
+
+    @Test
+    void historicalBatchIsIdempotentAndRollsBackIfAnyLessonAlreadyExists() throws Exception {
+        var admin = actor("ADMIN");
+        var staff = actor("STAFF");
+        long memberId = create(admin, "SHARED").path("id").asLong();
+        String member = ROOT + "/members/" + memberId;
+        String endpoint = member + "/lessons/batch";
+        var first = StudioTime.today().minusDays(12).atTime(9, 0);
+        var second = first.plusDays(2).plusHours(1);
+        var input = new LinkedHashMap<String, Object>(Map.of(
+                "courseName", "历史私教", "coachName", "测试教练", "courseType", "PRIVATE", "price", "160",
+                "decision", "MANUAL", "manualAmount", "120", "reason", "会员旧账", "starts", List.of(first, second)));
+        String key = UUID.randomUUID().toString();
+
+        assertEquals(40300, call("POST", endpoint, staff.token(), input, key).path("code").asInt());
+        assertEquals(2, ok("POST", endpoint, admin.token(), input, key).asInt());
+        assertEquals(2, ok("POST", endpoint, admin.token(), input, key).asInt());
+        assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size());
+        var saved = ok("GET", member + "/lessons", admin.token(), null, null);
+        assertEquals(2, saved.size());
+        for (var row : saved) {
+            assertEquals("ATTENDED", row.path("outcome").asText());
+            assertEquals("PENDING_VERIFY", row.path("state").asText());
+            assertEquals("UNPOSTED", row.path("settlement").asText());
+            assertEquals(12000, row.path("manual_fen").asLong());
+        }
+        assertEquals(0, balance(admin, member));
+        assertTrue(store.list("SELECT id FROM studio_wallet_entry WHERE member_id=?", memberId).isEmpty());
+
+        var third = second.plusDays(1);
+        input.put("starts", List.of(third, first));
+        var rejected = call("POST", endpoint, admin.token(), input, UUID.randomUUID().toString());
+        assertEquals(40900, rejected.path("code").asInt());
+        assertTrue(rejected.path("message").asText().contains(first.toLocalDate().toString()));
+        assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size(), "no orphan session from failed batch");
+        assertEquals(2, ok("GET", member + "/lessons", admin.token(), null, null).size());
+
+        input.put("starts", List.of(third, StudioTime.now().plusDays(1)));
+        assertEquals(40000, call("POST", endpoint, admin.token(), input, UUID.randomUUID().toString()).path("code").asInt());
+        input.put("starts", List.of(third, third));
+        assertEquals(40000, call("POST", endpoint, admin.token(), input, UUID.randomUUID().toString()).path("code").asInt());
+        assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size());
     }
 
     private JsonNode create(Actor admin, String mode) throws Exception {
