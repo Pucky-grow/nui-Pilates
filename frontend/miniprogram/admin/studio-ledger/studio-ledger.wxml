@@ -5,16 +5,35 @@
   <view wx:if="{{editor}}" class="card">
     <view class="heading">{{title}}</view>
     <view wx:if="{{editorHint}}" class="editor-hint">{{editorHint}}</view>
-    <button wx:if="{{editor === 'lesson'}}" class="ledger-secondary inline-action" size="mini" disabled="{{busy}}" bindtap="newLessonSession">新建历史场次</button>
+    <view wx:if="{{editor === 'lesson' || offerBatch}}" class="actions recording-actions">
+      <button wx:if="{{editor === 'lesson'}}" class="ledger-secondary" size="mini" disabled="{{busy}}" bindtap="newLessonSession">新建历史场次</button>
+      <button wx:if="{{offerBatch && !form.bookingId && !form.sessionId && !form.sessionOverride && !form.scheduleId && !form.sourceRef}}" class="ledger-secondary" size="mini" disabled="{{busy}}" bindtap="startLessonBatch">批量补录</button>
+    </view>
     <management-form fields="{{fields}}" value="{{form}}" disabled="{{busy}}" bindchange="change"/>
+    <view wx:if="{{editor === 'lessonBatch'}}" class="batch-times">
+      <view class="section-actions">
+        <view class="heading">上课时间</view>
+        <text class="account-meta">{{batchTimes.length}} / {{batchLimit}} 节</text>
+      </view>
+      <view wx:for="{{batchTimes}}" wx:key="id" class="batch-time-row">
+        <picker mode="date" value="{{item.date || item.suggestedDate}}" end="{{today}}" disabled="{{busy}}" data-index="{{index}}" data-key="date" bindchange="changeBatchTime">
+          <view class="batch-time-value">{{item.date || '选择日期'}}</view>
+        </picker>
+        <picker mode="time" value="{{item.time}}" disabled="{{busy}}" data-index="{{index}}" data-key="time" bindchange="changeBatchTime">
+          <view class="batch-time-value">{{item.time || '选择时间'}}</view>
+        </picker>
+        <button wx:if="{{batchTimes.length > 1}}" class="ledger-link" size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="removeBatchTime">移除</button>
+      </view>
+      <button class="ledger-secondary inline-action" size="mini" disabled="{{busy || batchTimes.length >= batchLimit}}" bindtap="addBatchTime">＋ 添加时间</button>
+    </view>
     <view wx:if="{{editor === 'lesson' && lessonCheck}}" class="lesson-check {{lessonCheck.blocked ? 'needs-attention' : ''}}">
       <view class="lesson-check-title">{{lessonCheck.title}}</view>
       <view wx:if="{{lessonCheck.detail}}">{{lessonCheck.detail}}</view>
       <view wx:if="{{lessonCheck.advice}}">{{lessonCheck.advice}}</view>
     </view>
     <view class="ledger-actions editor-actions">
-      <button class="ledger-primary" disabled="{{busy || needsRefresh}}" loading="{{busy}}" bindtap="save">{{saveText}}</button>
-      <button class="ledger-secondary" disabled="{{busy}}" bindtap="closeEditor">{{editor === 'session' ? '退出场次编辑' : '退出编辑'}}</button>
+      <button class="ledger-primary" disabled="{{busy || needsRefresh}}" loading="{{busy}}" bindtap="save">{{editor === 'lessonBatch' ? '保存 ' + batchTimes.length + ' 节待核实' : saveText}}</button>
+      <button class="ledger-secondary" disabled="{{busy}}" bindtap="closeEditor">{{editor === 'session' ? '退出场次编辑' : editor === 'lessonBatch' ? '取消' : '退出编辑'}}</button>
     </view>
   </view>
   <block wx:else>
@@ -84,6 +103,7 @@
       <view class="account-meta">{{tab === 'lessons' ? '保存补录后，再核实课程和费用。' : '单据核实后，可查看是否计入余额。'}}</view>
       <view wx:if="{{tab === 'lessons'}}" class="actions">
         <button class="ledger-primary" size="mini" data-kind="lesson" disabled="{{busy || needsRefresh}}" bindtap="showEditor">补录历史课</button>
+        <button class="ledger-secondary" size="mini" disabled="{{busy || needsRefresh}}" bindtap="startLessonBatch">批量补录</button>
       </view>
       <view wx:else class="actions">
         <button class="ledger-primary" size="mini" data-kind="recharge" disabled="{{busy || needsRefresh}}" bindtap="showEditor">补录充值</button>

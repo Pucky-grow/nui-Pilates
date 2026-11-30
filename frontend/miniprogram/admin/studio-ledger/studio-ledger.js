@@ -2,6 +2,7 @@ const u = require('../common');
 const display = require('../../utils/studio-ledger');
 const forms = require('./forms');
 const root = '/api/admin/studio-ledger';
+const batchLimit = 30;
 const isReceipt = editor => ['receipt', 'recharge', 'refund', 'opening'].includes(editor);
 const sameId = (left, right) => String(left) === String(right);
 const memberTabs = ['lessons', 'receipts', 'entries'];
@@ -37,7 +38,7 @@ Page({
   data: {
     memberId: '', member: {}, wallet: {}, accounts: [], defaultMode: 'SHARED', busy: false, error: '',
     tab: 'review', rows: [], pendingReceipts: [], more: false, editor: '', fields: [], form: {},
-    notice: '', needsRefresh: false, editorHint: '', saveText: '保存', lessonCheck: null, settingsOpen: false
+    notice: '', needsRefresh: false, editorHint: '', saveText: '保存', lessonCheck: null, settingsOpen: false, batchTimes: [], batchLimit, offerBatch: false
   },
   onLoad(q) {
     if (!u.guard() || !u.isAdmin()) return;
@@ -159,8 +160,10 @@ Page({
     const saveText = kind === 'import' ? '保存并录入充值'
       : kind === 'session' && this.lessonDraft ? '保存场次并继续'
         : isReceipt(kind) || kind === 'lesson' ? '保存待核实' : '保存';
+    const offerBatch = Boolean(this.data.memberId) && (kind === 'lesson' && !row
+      || kind === 'session' && Boolean(this.lessonDraft && !this.lessonDraft.row));
     this.setData({ editor: kind, title: spec.title, fields: forms.visibleFields(spec.fields, form, false),
-      editorHint: spec.hint || '', form, allowDuplicate: false, notice: '', saveText, settingsOpen: false });
+      editorHint: spec.hint || '', form, allowDuplicate: false, notice: '', saveText, settingsOpen: false, offerBatch, batchTimes: [] });
     this.queueLessonCheck();
   },
   change(e) {
@@ -205,6 +208,13 @@ Page({
     }
   },
   closeEditor() {
+    if (this.data.editor === 'lessonBatch' && this.batchReturn) {
+      const previous = this.batchReturn;
+      this.batchReturn = null;
+      this.setEditor(previous.kind, previous.row, previous.sessions, previous.form);
+      this.setData({ error: '' });
+      return;
+    }
     if (this.lessonDraft) {
       const { form, row, sessions } = this.lessonDraft;
       this.lessonDraft = null;
@@ -213,7 +223,7 @@ Page({
       return;
     }
     this.cancelLessonCheck();
-    this.setData({ editor: '', fields: [], form: {}, error: '', lessonCheck: null });
+    this.setData({ editor: '', fields: [], form: {}, error: '', lessonCheck: null, batchTimes: [] });
   },
   newLessonSession() {
     if (this.data.busy || this.data.editor !== 'lesson') return;
@@ -221,6 +231,57 @@ Page({
     const draft = this.lessonDate ? { courseType: 'GROUP', startDate: this.lessonDate, startTime: this.lessonStart } : null;
     this.setEditor('session', null, [], draft);
     this.setData({ error: '' });
+  },
+  startLessonBatch() {
+    const { memberId, editor, form, busy, needsRefresh, today, offerBatch } = this.data;
+    if (!memberId || busy || needsRefresh || (editor && !offerBatch)) return;
+    if (form.bookingId || form.sessionId || form.sessionOverride || form.scheduleId || form.sourceRef) return;
+    this.batchReturn = editor ? { kind: editor, row: this.editingRow, sessions: this.sessions, form } : null;
+    const session = editor === 'session' ? form : {};
+    const lesson = this.lessonDraft?.form || (editor === 'lesson' ? form : {});
+    const decision = lesson.decision || 'RECORD_ONLY';
+    this.setEditor('lessonBatch', null, [], {
+      courseName: session.courseName || '', coachName: session.coachName || '', courseType: session.courseType || 'GROUP',
+      price: session.price || '', decision, manualAmount: lesson.manualAmount || '', reason: lesson.reason || ''
+    });
+    const date = session.startDate || this.lessonDate || today;
+    this.batchTimeId = 1;
+    this.setData({ batchTimes: [{ id: this.batchTimeId, date, time: session.startTime || this.lessonStart || '' }], error: '' });
+  },
+  addBatchTime() {
+    const { batchTimes, busy, editor } = this.data;
+    if (editor !== 'lessonBatch' || busy || batchTimes.length >= batchLimit) return;
+    const previous = batchTimes[batchTimes.length - 1];
+    this.setData({ batchTimes: [...batchTimes, {
+      id: ++this.batchTimeId, date: '', time: previous.time, suggestedDate: previous.date || previous.suggestedDate
+    }] });
+  },
+  changeBatchTime(e) {
+    const { index, key } = e.currentTarget.dataset;
+    if (this.data.busy || !this.data.batchTimes[index] || !['date', 'time'].includes(key)) return;
+    this.setData({ batchTimes: this.data.batchTimes.map((item, row) => row === Number(index) ? { ...item, [key]: e.detail.value } : item) });
+  },
+  removeBatchTime(e) {
+    const { batchTimes, busy } = this.data;
+    if (busy || batchTimes.length < 2) return;
+    this.setData({ batchTimes: batchTimes.filter(item => !sameId(item.id, e.currentTarget.dataset.id)) });
+  },
+  async saveLessonBatch(base, form) {
+    const starts = this.data.batchTimes.map(({ date, time }, index) => {
+      const at = display.clock(date, time);
+      const ms = at && Date.parse(at + '+08:00');
+      if (!Number.isFinite(ms)) throw new Error('请选择第 ' + (index + 1) + ' 节的日期和时间。');
+      if (ms > Date.now()) throw new Error('第 ' + (index + 1) + ' 节时间不能晚于现在。');
+      return at;
+    });
+    if (new Set(starts).size !== starts.length) throw new Error('有重复的上课日期和时间，请核对。');
+    const count = await this.send(base + '/lessons/batch', { ...forms.payload('lessonBatch', form), starts });
+    this.batchReturn = null;
+    this.lessonDraft = null;
+    this.closeEditor();
+    this.setData({ tab: 'lessons', rows: [] });
+    await this.refreshAfterWrite('已保存 ' + count + ' 节历史课待核实。');
+    u.success();
   },
   memberPath() { return root + '/members/' + this.data.memberId; },
   async saveOpening(base, body, wallet) {
@@ -247,6 +308,7 @@ Page({
     return u.run(this, async () => {
       const { editor, form, wallet } = this.data;
       const base = this.memberPath();
+      if (editor === 'lessonBatch') return this.saveLessonBatch(base, form);
       const routes = {
         member: root + '/members', lesson: base + '/lessons', mode: base + '/mode',
         import: base + '/import', session: root + '/sessions',

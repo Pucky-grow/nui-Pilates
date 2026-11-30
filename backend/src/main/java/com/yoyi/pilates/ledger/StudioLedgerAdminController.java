@@ -143,6 +143,12 @@ class StudioLedgerAdminController {
         return Result.ok(lessons.saveLesson(id, access.admin(), key, input));
     }
 
+    @PostMapping("/members/{id}/lessons/batch")
+    Result<Long> saveLessonBatch(@PathVariable long id, @RequestHeader("X-Studio-Command") String key,
+            @RequestBody StudioLessonService.LessonBatchInput input) {
+        return Result.ok(lessons.saveLessonBatch(id, access.admin(), key, input));
+    }
+
     @PostMapping("/members/{id}/lessons/preview")
     Result<StudioLessonService.DebitPreview> previewLesson(@PathVariable long id,
             @RequestBody StudioLessonService.LessonInput input) {

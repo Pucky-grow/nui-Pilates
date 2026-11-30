@@ -11,6 +11,7 @@ const reason = { ...field('reason', '原因或核实依据', 'textarea'), maxlen
 const duplicate = pick('duplicateConfirmed', '重复核对（收到提示时填写）', [[0, '常规录入'], [1, '已核对，确属另一笔']]);
 const allocationFields = [field('group', '分配给小班（元）', 'decimal'), field('privateAmount', '分配给私教（元）', 'decimal')];
 const receiptKinds = { recharge: 'TOPUP', opening: 'OPENING', refund: 'REFUND' };
+const lessonDecisions = [['RULE', '按规则结算'], ['MANUAL', '填实际扣费'], ['WAIVE', '免收'], ['EXTERNAL', '已另付'], ['RECORD_ONLY', '仅补录']];
 const cancelledOutcomes = ['LATE_CANCEL', 'TIMELY_CANCEL', 'STORE_CANCEL'];
 const recordedDecisions = ['WAIVE', 'RECORD_ONLY', 'EXTERNAL'];
 const number = value => value === '' || value == null ? null : Number(value);
@@ -68,13 +69,21 @@ function definition(kind, data, row, sessions) {
         field('sessionOverride', '或填写场次编号', 'number'), field('bookingId', '原预约 ID（可自动关联）', 'number'),
         pick('outcome', '课程结果', [['ATTENDED', '已上课'], ['NO_SHOW', '爽约'], ['LATE_CANCEL', '临时取消'], ['TIMELY_CANCEL', '按时取消'], ['STORE_CANCEL', '门店取消'], ['UNKNOWN', '待确认']]),
         ...dayTime('cancelled', '实际取消').map(item => ({ ...item, when: 'cancelled' })),
-        pick('decision', '结算方式', [['RULE', '按规则结算'], ['MANUAL', '填实际扣费'], ['WAIVE', '免收'], ['EXTERNAL', '已另付'], ['RECORD_ONLY', '仅补录']]),
+        pick('decision', '结算方式', lessonDecisions),
         { ...field('manualAmount', '实际扣费（元）', 'decimal', '按旧账填写，上限为本节确认价'), when: 'manual' },
         { ...field('manualAmount', '原费用（选填，元）', 'decimal'), when: 'recordedAmount' },
         { ...duplicate, when: 'duplicate' }, reason],
       form: row ? { id: row.id, version: row.version, sessionId: row.session_id, bookingId: row.booking_id,
         outcome: row.outcome, decision: row.decision, manualAmount: row.manual_fen == null ? '' : money(row.manual_fen),
         reason: row.reason, ...dateFields('cancelled', row.cancelled_at) } : { outcome: 'ATTENDED', decision: 'MANUAL' }
+    };
+    case 'lessonBatch': return {
+      title: '批量补录历史课',
+      hint: '同一会员、课程、教练和结算方式可一起录入。每个时间各生成一条已上课记录，保存后待核实。',
+      fields: [field('courseName', '线下课程名称'), field('coachName', '线下授课教练'), pick('courseType', '课型', types),
+        field('price', '每节单人标准价（元）', 'decimal'), pick('decision', '结算方式', lessonDecisions),
+        { ...field('manualAmount', '每节实际扣费（元）', 'decimal'), when: 'manual' },
+        { ...field('manualAmount', '每节原费用（选填，元）', 'decimal'), when: 'recordedAmount' }, reason]
     };
     case 'session': return {
       title: row ? '调整场次' : '新增或关联场次',
@@ -132,6 +141,10 @@ function payload(kind, form, wallet) {
       bookingId: number(form.bookingId), outcome: form.outcome, cancelledAt: cancelledOutcomes.includes(form.outcome) ? timing('cancelled') : null,
       decision: form.decision, manualAmount: form.decision === 'MANUAL' || recordedDecisions.includes(form.decision) ? form.manualAmount : null,
       reason: form.reason, duplicateConfirmed: Number(form.duplicateConfirmed) === 1 };
+    case 'lessonBatch': return { courseName: form.courseName, coachName: form.coachName, courseType: form.courseType,
+      price: form.price, decision: form.decision,
+      manualAmount: form.decision === 'MANUAL' || recordedDecisions.includes(form.decision) ? form.manualAmount : null,
+      reason: form.reason };
     case 'session': {
       const entered = timing('start');
       const original = form.startAt?.replace(' ', 'T');

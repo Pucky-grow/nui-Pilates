@@ -378,6 +378,44 @@ test('ledger lesson retains the amount when creating its session and shows origi
  assert.equal(h.page.data.rows[0].stateText, '待核实');
 });
 
+test('historical batch carries the draft and sends selected times in one request', async () => {
+ const path = memberLedgerPath + '/lessons';
+ const h = pageHarness('admin/studio-ledger/studio-ledger.js', {
+  [memberLedgerPath]: { member: ledgerMember, wallet: ledgerWallet(0) },
+  [path]: [], [path + '/batch']: 2, [ledgerRoot + '/sessions']: []
+ });
+ await h.page.onLoad({ id: 9, lessonDate: '2026-10-21', lessonStart: '09:00' });
+ setLedgerForm(h.page, { manualAmount: '120', reason: '核对旧账' });
+ h.page.newLessonSession();
+ setLedgerForm(h.page, { courseName: '私教课', coachName: '测试教练', courseType: 'PRIVATE', price: '160' });
+ h.page.startLessonBatch();
+ assert.equal(h.page.data.batchTimes[0].date, '2026-10-21');
+ h.page.closeEditor();
+ assert.equal(h.page.data.editor, 'session');
+ assert.equal(h.page.data.form.courseName, '私教课');
+ h.page.startLessonBatch();
+
+ h.page.addBatchTime();
+ assert.equal(h.page.data.batchTimes[1].time, '09:00');
+ const changeDate = value => h.page.changeBatchTime({ currentTarget: { dataset: { index: 1, key: 'date' } }, detail: { value } });
+ changeDate('2026-10-21');
+ await h.page.save();
+ assert.match(h.page.data.error, /重复/);
+ assert.equal(h.calls.filter(call => call.verb === 'post').length, 0);
+ changeDate('2026-10-23');
+ await h.page.save();
+
+ const writes = h.calls.filter(call => call.verb === 'post');
+ assert.equal(writes.length, 1);
+ assert.equal(writes[0].url, path + '/batch');
+ assert.deepEqual(JSON.parse(JSON.stringify(writes[0].body)), {
+  courseName: '私教课', coachName: '测试教练', courseType: 'PRIVATE', price: '160', decision: 'MANUAL',
+  manualAmount: '120', reason: '核对旧账', starts: ['2026-10-21T09:00:00', '2026-10-23T09:00:00']
+ });
+ assert.equal(h.page.data.editor, '');
+ assert.match(h.page.data.notice, /2 节历史课待核实/);
+});
+
 test('ledger warns before saving a historic charge when the receipt is later than the lesson', async () => {
  const path = memberLedgerPath + '/lessons';
  const preview = { status: 'HISTORICAL_BALANCE_LOW', bucket: 'GENERAL', lessonAt: '2026-10-21T16:29:00',
