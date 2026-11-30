@@ -26,6 +26,7 @@
       </view>
     </picker>
   </view>
+  <block wx:if="{{!historyDate}}">
   <view class="card schedule-choice {{scheduleId == item.id ? 'selected' : ''}} {{item.bookable ? '' : 'unavailable'}}" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="pick">
     <view class="title">
       {{item.courseName}}
@@ -52,6 +53,11 @@
     <button class="admin-action primary submit-booking" disabled="{{busy || !userId || !scheduleId || !reason}}" loading="{{busy}}" bindtap="submit">
       {{bookingId ? '确认换场次' : '确认代预约'}}
     </button>
+  </view>
+  </block>
+  <view wx:if="{{!bookingId && (historyDate || (ledgerEnabled && date == today))}}" class="card arrange-card">
+    <button wx:if="{{ledgerEnabled}}" class="admin-action {{historyDate ? 'primary' : 'secondary'}}" disabled="{{busy || !memberId}}" bindtap="recordLesson">补录历史课</button>
+    <view class="admin-caption">{{!ledgerEnabled ? '会员账本暂不可用，请确认已启用后重试。' : memberId ? '为会员登记已发生的课程，保存后在会员账本核实。' : '请先选择会员。'}}</view>
   </view>
   </block>
 </view>

@@ -350,16 +350,18 @@ test('ledger lesson retains the amount when creating its session and shows origi
   [memberLedgerPath + '/lessons/preview']: { status: 'CURRENT_BALANCE_LOW', bucket: 'GENERAL', lessonAt: '2026-10-21T09:00:00', amountFen: 12025, balanceFen: 0, shortageFen: 12025 },
   [ledgerRoot + '/sessions']: body => body ? 10 : []
  });
- await h.page.onLoad({ id: 9 });
+ await h.page.onLoad({ id: 9, lessonDate: '2026-10-21', lessonStart: '09:00' });
+ assert.equal(h.page.data.editor, 'lesson');
  assert.equal(h.page.data.rows[0].originalFeeText, '120.25');
  assert.equal(h.page.data.rows[0].basisText, '仅补录');
- await h.page.edit('lesson');
  assert.equal(h.page.data.fields.find(field => field.key === 'manualAmount').label, '实际扣费（元）');
  setLedgerForm(h.page, { manualAmount: '120.25', reason: '历史课' });
  h.page.newLessonSession();
  assert.equal(h.page.data.saveText, '保存场次并继续');
  assert.ok(!h.page.data.fields.some(field => field.key === 'endTime' || field.key === 'endDate'));
- setLedgerForm(h.page, { courseName: '线下小班', coachName: '测试教练', startDate: '2026-10-21', startTime: '09:00', price: '120.25' });
+ assert.equal(h.page.data.form.startDate, '2026-10-21');
+ assert.equal(h.page.data.form.startTime, '09:00');
+ setLedgerForm(h.page, { courseName: '线下小班', coachName: '测试教练', price: '120.25' });
  await h.page.save();
  const session = h.calls.find(call => call.verb === 'post' && call.url.endsWith('/sessions'));
  assert.equal(session.body.startAt, '2026-10-21T09:00:00');
@@ -415,13 +417,40 @@ test('administrator can arrange a new slot for the selected member on a day with
   '/api/course-schedules': [], '/admin/members/51': { user: { nickname: '测试会员' }, member: { memberNo: 'MB51' } }
  });
  await h.page.onLoad({ userId: '51' });
- h.page.setData({ date: '2026-12-04' });
+ const date = require('../utils/util').localDate(2);
+ await h.page.date({ detail: { value: date } });
  assert.equal(h.page.data.list.length, 0);
  assert.equal(typeof h.page.arrange, 'function');
  h.page.arrange();
  assert.match(h.nav[0], /^\/admin\/schedule-edit\/schedule-edit\?/);
- assert.match(h.nav[0], /(?:\?|&)date=2026-12-04(?:&|$)/);
+ assert.equal(new URL(h.nav[0], 'https://example.test').searchParams.get('date'), date);
  assert.match(h.nav[0], /(?:\?|&)bookUserId=51(?:&|$)/);
+});
+
+test('arranging a past class opens the selected member’s history editor with the original date', async () => {
+ const h = pageHarness('admin/booking-edit/booking-edit.js', {
+  '/api/capabilities': { studioLedger: true }, '/api/course-schedules': [],
+  '/admin/members/51': { user: { nickname: '测试会员' }, member: { id: 9, memberNo: 'MB51' } }
+ });
+ await h.page.onLoad({ userId: '51' });
+ await h.page.date({ detail: { value: '2026-10-19' } });
+ h.page.arrange();
+ assert.equal(h.nav[0], '/admin/studio-ledger/studio-ledger?id=9&lessonDate=2026-10-19');
+ assert.equal(h.calls.filter(call => call.verb === 'post').length, 0);
+});
+
+test('an already open past schedule form can continue to history without posting a booking', async () => {
+ const h = pageHarness('admin/schedule-edit/schedule-edit.js', {
+  '/api/capabilities': { studioLedger: true }, '/admin/schedules/options': {},
+  '/admin/members/51': { user: { nickname: '测试会员' }, member: { id: 9 } }
+ });
+ await h.page.onLoad({ date: '2026-10-19', bookUserId: '51' });
+ assert.equal(h.page.data.pastStart, true);
+ await h.page.save();
+ assert.match(h.page.data.error, /请点击「补录历史课」/);
+ assert.equal(h.calls.some(call => call.verb === 'post'), false);
+ h.page.recordLesson();
+ assert.equal(h.nav[0], '/admin/studio-ledger/studio-ledger?id=9&lessonDate=2026-10-19&lessonStart=09%3A00');
 });
 
 test('a schedule form with one listed course offers course creation and editing', async () => {
