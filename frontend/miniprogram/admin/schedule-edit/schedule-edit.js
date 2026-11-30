@@ -8,7 +8,7 @@ Page({
     courseFields: [], fields: [], options: {}, busy: false, error: '', history: false,
     canEdit: false, canCancel: false, canCreateCourse: false, canEditCourse: false,
     canViewCourses: false, canAssignCoach: false, eligibleCoachCount: 0,
-    bookUserId: '', bookMemberName: '', reason: '', remark: ''
+    bookUserId: '', bookMemberName: '', bookLedgerMemberId: '', pastStart: false, reason: '', remark: ''
   },
 
   onLoad(q) {
@@ -58,6 +58,7 @@ Page({
         managementReason = row.managementReason;
       }
       let bookMemberName = '';
+      let bookLedgerMemberId = '';
       if (this.data.bookUserId) {
         if (this.ledgerMemberId) {
           const { member } = await u.api.get('/api/admin/studio-ledger/members/' + this.ledgerMemberId);
@@ -65,13 +66,16 @@ Page({
             throw { message: '会员资料已变化，请返回会员账本重新预约' };
           }
           bookMemberName = member.nickname || member.member_no;
+          bookLedgerMemberId = this.ledgerMemberId;
         } else {
           const { user, member } = await u.api.get('/admin/members/' + this.data.bookUserId);
           bookMemberName = user.nickname || member.memberNo;
+          const capabilities = await u.api.get('/api/capabilities', undefined, { quiet: true }).catch(() => null);
+          if (capabilities?.studioLedger) bookLedgerMemberId = member.id || '';
         }
       }
       this.setData({
-        options, form, history, canEdit, canCancel, managementReason, bookMemberName,
+        options, form, history, canEdit, canCancel, managementReason, bookMemberName, bookLedgerMemberId,
         canCreateCourse: u.can('course:create'), canEditCourse: u.can('course:update'),
         canViewCourses: u.can('course:view'), canAssignCoach: u.can('manager:course:coach:manage')
       });
@@ -120,6 +124,7 @@ Page({
       : '';
     this.setData({
       privateClass, eligibleCoachCount: coaches.length,
+      pastStart: Boolean(form.courseDate && form.startTime && !futureStart(form.courseDate, form.startTime)),
       courseFields: [{
         key: 'courseId', label: '课程', type: 'select', readonly: history || courses.length === 0,
         options: [u.option('', '请选择课程'), ...courses.map(course => u.option(course.id, courseLabel(course.name, course.type)))]
@@ -192,6 +197,13 @@ Page({
     }
   },
 
+  recordLesson() {
+    const { form, busy, bookLedgerMemberId } = this.data;
+    if (!u.isAdmin() || busy || !bookLedgerMemberId || futureStart(form.courseDate, form.startTime)) return;
+    wx.redirectTo({ url: '/admin/studio-ledger/studio-ledger?id=' + encodeURIComponent(bookLedgerMemberId)
+      + '&lessonDate=' + encodeURIComponent(form.courseDate) + '&lessonStart=' + encodeURIComponent(form.startTime) });
+  },
+
   save() {
     if (!this.data.canEdit) return;
     return u.run(this, async () => {
@@ -202,10 +214,15 @@ Page({
         classroomId: Number(form.classroomId), maxCapacity: privateClass ? 1 : Number(form.maxCapacity),
         endTime: id ? form.endTime : endTime(form.startTime, selected?.durationMinutes)
       };
+      if (!futureStart(body.courseDate, body.startTime)) {
+        this.setData({ pastStart: true });
+        throw { message: this.data.bookLedgerMemberId
+          ? '这个时间已过去，请点击「补录历史课」。'
+          : '请选择未来的上课日期和开始时间' };
+      }
       if (!body.courseId || !body.coachId || !body.classroomId || !Number.isInteger(body.maxCapacity) || body.maxCapacity < 1) {
         throw { message: '请选择课程、教练和教室，并填写正整数人数上限' };
       }
-      if (!futureStart(body.courseDate, body.startTime)) throw { message: '请选择未来的上课日期和开始时间' };
       if (!body.endTime || body.endTime <= body.startTime) throw { message: '请调整开始时间或课程时长，课程须在当天内完成' };
       if (bookUserId) {
         if (!reason.trim()) throw { message: '请填写代预约原因' };

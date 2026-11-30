@@ -42,10 +42,15 @@ Page({
   onLoad(q) {
     if (!u.guard() || !u.isAdmin()) return;
     this.send = display.commands(u.api);
-    const memberTab = memberTabs.includes(q.tab) ? q.tab : 'lessons';
-    this.setData({ memberId: q.id || '', tab: q.id ? memberTab : 'review', today: u.date() });
+    const today = u.date();
+    const historyDate = /^\d{4}-\d{2}-\d{2}$/.test(q.lessonDate || '') && q.lessonDate <= today ? q.lessonDate : '';
+    this.lessonDate = q.id ? historyDate : '';
+    this.lessonStart = this.lessonDate && /^([01]\d|2[0-3]):[0-5]\d$/.test(q.lessonStart || '') ? q.lessonStart : '';
+    const memberTab = this.lessonDate || !memberTabs.includes(q.tab) ? 'lessons' : q.tab;
+    this.setData({ memberId: q.id || '', tab: q.id ? memberTab : 'review', today });
     return this.load().then(() => {
       if (q.create === '1') return this.edit('member');
+      if (this.lessonDate && !this.data.error) return this.edit('lesson');
       if (q.tab === 'invites' && this.data.member.user_id) {
         wx.redirectTo({ url: profileUrl(this.data.member.user_id) + '&bind=1' });
       }
@@ -213,7 +218,8 @@ Page({
   newLessonSession() {
     if (this.data.busy || this.data.editor !== 'lesson') return;
     this.lessonDraft = { form: this.data.form, row: this.editingRow, sessions: this.sessions };
-    this.setEditor('session');
+    const draft = this.lessonDate ? { courseType: 'GROUP', startDate: this.lessonDate, startTime: this.lessonStart } : null;
+    this.setEditor('session', null, [], draft);
     this.setData({ error: '' });
   },
   memberPath() { return root + '/members/' + this.data.memberId; },
