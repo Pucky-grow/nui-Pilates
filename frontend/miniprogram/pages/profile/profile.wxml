@@ -42,7 +42,7 @@
 
   <view class="member-card shortcuts">
     <button class="member-action secondary" bindtap="goTraining">训练记录</button>
-    <button wx:if="{{studioLedger}}" class="member-action secondary" bindtap="goLessonHistory">门店补录记录</button>
+    <button wx:if="{{studioLedger}}" class="member-action secondary" bindtap="goLessonHistory">线下课程记录</button>
   </view>
 
   <view class="member-heading member-section">会员服务</view>
