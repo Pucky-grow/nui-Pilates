@@ -44,9 +44,11 @@ Page({
           }
         }
         this.setData({
-          banners: (data.banners || []).filter(item => item.imageUrl || item.title || item.subtitle),
+          banners: (data.banners || []).filter(item => item.imageUrl?.trim()),
           hotCourses: [...hotCourses.values()],
-          coaches: (data.coaches || []).filter(item => item.enabled !== false && item.enabled !== 0 && item.coachId && item.coachName),
+          coaches: (data.coaches || [])
+            .filter(item => item.enabled !== false && item.enabled !== 0 && item.coachId && item.coachName)
+            .map(item => ({ ...item, initial: Array.from(item.coachName.trim())[0] || '' })),
           articles: data.articles || []
         });
       }).catch(() => {
@@ -56,6 +58,10 @@ Page({
         if (request === this.contentRequest && studio) this.setData({ studio, slogan: studio.slogan || this.data.slogan });
       }).catch(() => {})
     ]);
+  },
+  hideBanner(e) {
+    const { id, image } = e.currentTarget.dataset;
+    this.setData({ banners: this.data.banners.filter(item => String(item.id) !== String(id) || item.imageUrl !== image) });
   },
   goCourse() { wx.switchTab({ url: '/pages/course/course' }); },
   goPrivate() { wx.navigateTo({ url: '/pages/private-booking/private-booking' }); },

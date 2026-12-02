@@ -38,7 +38,7 @@ Page({
   data: {
     memberId: '', member: {}, wallet: {}, accounts: [], defaultMode: 'SHARED', busy: false, error: '',
     tab: 'review', rows: [], pendingReceipts: [], more: false, editor: '', fields: [], form: {},
-    notice: '', needsRefresh: false, editorHint: '', saveText: '保存', lessonCheck: null, settingsOpen: false, batchTimes: [], batchLimit, offerBatch: false
+    notice: '', needsRefresh: false, editorHint: '', saveText: '保存', lessonCheck: null, settingsOpen: false, batchTimes: [], batchLimit, batchCourseFields: [], expandedLessonId: '', fromBatch: false
   },
   onLoad(q) {
     if (!u.guard() || !u.isAdmin()) return;
@@ -51,7 +51,7 @@ Page({
     this.setData({ memberId: q.id || '', tab: q.id ? memberTab : 'review', today });
     return this.load().then(() => {
       if (q.create === '1') return this.edit('member');
-      if (this.lessonDate && !this.data.error) return this.edit('lesson');
+      if (this.lessonDate && !this.data.error) return this.startLessonBatch();
       if (q.tab === 'invites' && this.data.member.user_id) {
         wx.redirectTo({ url: profileUrl(this.data.member.user_id) + '&bind=1' });
       }
@@ -70,7 +70,7 @@ Page({
   },
   selectTab(tab) {
     if (this.data.busy || !(this.data.memberId ? memberTabs : workspaceTabs).includes(tab)) return;
-    this.setData({ tab, rows: [], more: false, notice: '', settingsOpen: false });
+    this.setData({ tab, rows: [], more: false, notice: '', settingsOpen: false, expandedLessonId: '' });
     return this.load();
   },
   toggleSettings() {
@@ -104,10 +104,16 @@ Page({
     if (tab === 'review' && row.settlement === 'UNPOSTED') item.stateText = '待核实';
     if (tab === 'receipts' && row.state === 'VERIFIED') item.stateText = '已入账';
     if (tab === 'entries') item.postedText = display.displayTime(row.posted_at);
-    if (tab === 'lessons' && row.manual_fen != null) {
-      item.originalFeeText = display.money(row.manual_fen);
+    if (tab === 'lessons') {
+      item.lessonTitle = row.course_name?.trim() || ({ PRIVATE: '私教课', GROUP: '小班课' })[row.course_type] || '历史课程';
+      item.lessonMeta = [item.timeText, row.coach_name, item.outcomeText, item.basisText].filter(Boolean).join(' · ');
+      if (row.manual_fen != null) item.originalFeeText = display.money(row.manual_fen);
     }
     return item;
+  },
+  toggleLessonDetails(e) {
+    const { id } = e.currentTarget.dataset;
+    this.setData({ expandedLessonId: sameId(this.data.expandedLessonId, id) ? '' : id });
   },
   showEditor(e) {
     const { kind, id } = e.currentTarget.dataset;
@@ -160,14 +166,16 @@ Page({
     const saveText = kind === 'import' ? '保存并录入充值'
       : kind === 'session' && this.lessonDraft ? '保存场次并继续'
         : isReceipt(kind) || kind === 'lesson' ? '保存待核实' : '保存';
-    const offerBatch = Boolean(this.data.memberId) && (kind === 'lesson' && !row
-      || kind === 'session' && Boolean(this.lessonDraft && !this.lessonDraft.row));
     this.setData({ editor: kind, title: spec.title, fields: forms.visibleFields(spec.fields, form, false),
-      editorHint: spec.hint || '', form, allowDuplicate: false, notice: '', saveText, settingsOpen: false, offerBatch, batchTimes: [] });
+      editorHint: spec.hint || '', form, allowDuplicate: false, notice: '', saveText, settingsOpen: false, fromBatch: Boolean(this.batchDraft), batchTimes: [] });
     this.queueLessonCheck();
   },
   change(e) {
     const { key, value } = e.detail;
+    if (this.data.editor === 'lessonBatch' && ['courseChoice', 'coachChoice'].includes(key)) {
+      this.changeBatchCatalogChoice(key, value);
+      return;
+    }
     const patch = { ['form.' + key]: value };
     if (['mode', 'outcome', 'decision'].includes(key)) {
       patch.fields = forms.visibleFields(this.editorFields, { ...this.data.form, [key]: value }, this.data.allowDuplicate);
@@ -208,18 +216,17 @@ Page({
     }
   },
   closeEditor() {
-    if (this.data.editor === 'lessonBatch' && this.batchReturn) {
-      const previous = this.batchReturn;
-      this.batchReturn = null;
-      this.setEditor(previous.kind, previous.row, previous.sessions, previous.form);
-      this.setData({ error: '' });
-      return;
-    }
     if (this.lessonDraft) {
       const { form, row, sessions } = this.lessonDraft;
       this.lessonDraft = null;
       this.setEditor('lesson', row, sessions, form);
       this.setData({ error: '' });
+      return;
+    }
+    if (this.batchDraft) {
+      const { form, times } = this.batchDraft;
+      this.batchDraft = null;
+      this.showBatchEditor(form, times);
       return;
     }
     this.cancelLessonCheck();
@@ -228,25 +235,52 @@ Page({
   newLessonSession() {
     if (this.data.busy || this.data.editor !== 'lesson') return;
     this.lessonDraft = { form: this.data.form, row: this.editingRow, sessions: this.sessions };
-    const draft = this.lessonDate ? { courseType: 'GROUP', startDate: this.lessonDate, startTime: this.lessonStart } : null;
+    const selected = this.batchDraft?.times[0];
+    const draft = this.batchDraft
+      ? { ...this.batchDraft.form, startDate: selected.date || this.data.today, startTime: selected.time }
+      : this.lessonDate ? { courseType: 'GROUP', startDate: this.lessonDate, startTime: this.lessonStart } : null;
     this.setEditor('session', null, [], draft);
     this.setData({ error: '' });
   },
   startLessonBatch() {
-    const { memberId, editor, form, busy, needsRefresh, today, offerBatch } = this.data;
-    if (!memberId || busy || needsRefresh || (editor && !offerBatch)) return;
-    if (form.bookingId || form.sessionId || form.sessionOverride || form.scheduleId || form.sourceRef) return;
-    this.batchReturn = editor ? { kind: editor, row: this.editingRow, sessions: this.sessions, form } : null;
-    const session = editor === 'session' ? form : {};
-    const lesson = this.lessonDraft?.form || (editor === 'lesson' ? form : {});
-    const decision = lesson.decision || 'RECORD_ONLY';
-    this.setEditor('lessonBatch', null, [], {
-      courseName: session.courseName || '', coachName: session.coachName || '', courseType: session.courseType || 'GROUP',
-      price: session.price || '', decision, manualAmount: lesson.manualAmount || '', reason: lesson.reason || ''
+    const { member, editor, needsRefresh, today } = this.data;
+    if (!member.id || editor || needsRefresh) return;
+    return u.run(this, async () => {
+      const options = await u.api.get('/admin/schedules/options', undefined, { quiet: true }).catch(() => null);
+      this.batchCatalog = {
+        courses: (options?.courses || []).filter(item => ['GROUP', 'PRIVATE'].includes(item.type)),
+        coaches: options?.coaches || []
+      };
+      this.batchTimeId = 1;
+      this.showBatchEditor(null, [{ id: this.batchTimeId, date: this.lessonDate || today, time: this.lessonStart || '' }]);
     });
-    const date = session.startDate || this.lessonDate || today;
-    this.batchTimeId = 1;
-    this.setData({ batchTimes: [{ id: this.batchTimeId, date, time: session.startTime || this.lessonStart || '' }], error: '' });
+  },
+  showBatchEditor(form, times) {
+    this.setEditor('lessonBatch', null, [], form);
+    this.setData({ batchTimes: times, batchCourseFields: forms.batchCourseFields(this.batchCatalog, this.data.form), error: '' });
+  },
+  changeBatchCatalogChoice(key, value) {
+    const form = { ...this.data.form, [key]: value };
+    if (key === 'courseChoice') {
+      const course = this.batchCatalog.courses.find(item => sameId(item.id, value));
+      if (course) Object.assign(form, { courseName: course.name, courseType: course.type, price: String(course.price ?? '') });
+      if (!value) form.courseName = '';
+    } else {
+      const coach = this.batchCatalog.coaches.find(item => sameId(item.id, value));
+      if (coach || !value) form.coachName = coach?.name || '';
+    }
+    this.setData({ form, batchCourseFields: forms.batchCourseFields(this.batchCatalog, form) });
+  },
+  openLessonOptions() {
+    const { editor, batchTimes, form } = this.data;
+    if (editor !== 'lessonBatch' || batchTimes.length !== 1) return;
+    return u.run(this, async () => {
+      const sessions = (await u.api.get(root + '/sessions')).map(display.present);
+      this.batchDraft = { form, times: batchTimes };
+      this.setEditor('lesson', null, sessions, {
+        outcome: 'ATTENDED', decision: form.decision, manualAmount: form.manualAmount, reason: form.reason
+      });
+    });
   },
   addBatchTime() {
     const { batchTimes, busy, editor } = this.data;
@@ -275,9 +309,12 @@ Page({
       return at;
     });
     if (new Set(starts).size !== starts.length) throw new Error('有重复的上课日期和时间，请核对。');
+    if (!form.courseName?.trim() || !form.coachName?.trim()) throw new Error('请选择或填写课程和教练。');
     const count = await this.send(base + '/lessons/batch', { ...forms.payload('lessonBatch', form), starts });
-    this.batchReturn = null;
+    this.batchDraft = null;
     this.lessonDraft = null;
+    this.lessonDate = '';
+    this.lessonStart = '';
     this.closeEditor();
     this.setData({ tab: 'lessons', rows: [] });
     await this.refreshAfterWrite('已保存 ' + count + ' 节历史课待核实。');
@@ -345,6 +382,7 @@ Page({
         this.setEditor('lesson', row, [added, ...sessions], { ...lesson, sessionId: result, sessionOverride: '' });
         return;
       }
+      if (editor === 'lesson') this.batchDraft = null;
       this.closeEditor();
       if (editor === 'member') {
         this.setData({ memberId: result.id, tab: 'lessons', rows: [] });

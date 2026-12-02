@@ -136,7 +136,6 @@ Page({
   // ===== 跳转 =====
   goLedger() { wx.navigateTo({ url: '/pages/studio-ledger/studio-ledger' }); },
   goLessonHistory() { wx.navigateTo({ url: '/pages/studio-ledger/studio-ledger?tab=history' }); },
-  goBookings() { wx.switchTab({ url: '/pages/booking/booking' }); },
   goPackages() { wx.navigateTo({ url: '/pages/package-list/package-list' }); },
   goOrders() { wx.navigateTo({ url: '/pages/order-list/order-list' }); },
   goTraining() { wx.navigateTo({ url: '/pages/training/training' }); },

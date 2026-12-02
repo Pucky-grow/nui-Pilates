@@ -351,7 +351,10 @@ test('ledger lesson retains the amount when creating its session and shows origi
   [ledgerRoot + '/sessions']: body => body ? 10 : []
  });
  await h.page.onLoad({ id: 9, lessonDate: '2026-10-21', lessonStart: '09:00' });
+ assert.equal(h.page.data.editor, 'lessonBatch');
+ await h.page.openLessonOptions();
  assert.equal(h.page.data.editor, 'lesson');
+ h.page.change({ detail: { key: 'decision', value: 'MANUAL' } });
  assert.equal(h.page.data.rows[0].originalFeeText, '120.25');
  assert.equal(h.page.data.rows[0].basisText, '仅补录');
  assert.equal(h.page.data.fields.find(field => field.key === 'manualAmount').label, '实际扣费（元）');
@@ -378,22 +381,36 @@ test('ledger lesson retains the amount when creating its session and shows origi
  assert.equal(h.page.data.rows[0].stateText, '待核实');
 });
 
-test('historical batch carries the draft and sends selected times in one request', async () => {
+test('unified historical recording preloads choices, preserves its draft and submits multiple times once', async () => {
  const path = memberLedgerPath + '/lessons';
  const h = pageHarness('admin/studio-ledger/studio-ledger.js', {
   [memberLedgerPath]: { member: ledgerMember, wallet: ledgerWallet(0) },
-  [path]: [], [path + '/batch']: 2, [ledgerRoot + '/sessions']: []
+  [path]: [], [path + '/batch']: 2, [ledgerRoot + '/sessions']: [],
+  '/admin/schedules/options': {
+   courses: [{ id: 7, name: '私教课', type: 'PRIVATE', price: 160 }],
+   coaches: [{ id: 8, name: '测试教练' }]
+  }
  });
  await h.page.onLoad({ id: 9, lessonDate: '2026-10-21', lessonStart: '09:00' });
- setLedgerForm(h.page, { manualAmount: '120', reason: '核对旧账' });
- h.page.newLessonSession();
- setLedgerForm(h.page, { courseName: '私教课', coachName: '测试教练', courseType: 'PRIVATE', price: '160' });
- h.page.startLessonBatch();
+ assert.equal(h.page.data.editor, 'lessonBatch');
  assert.equal(h.page.data.batchTimes[0].date, '2026-10-21');
+ assert.ok(!h.page.data.fields.some(field => field.key === 'manualAmount' || field.key === 'price'));
+ assert.ok(!h.page.data.batchCourseFields.some(field => field.key === 'courseName'));
+ h.page.change({ detail: { key: 'courseChoice', value: 7 } });
+ h.page.change({ detail: { key: 'coachChoice', value: 8 } });
+ h.page.change({ detail: { key: 'decision', value: 'MANUAL' } });
+ assert.equal(h.page.data.form.price, '160');
+ assert.equal(h.page.data.form.courseType, 'PRIVATE');
+ assert.ok(h.page.data.fields.some(field => field.key === 'manualAmount'));
+ setLedgerForm(h.page, { manualAmount: '120', reason: '核对旧账' });
+ await h.page.openLessonOptions();
+ assert.equal(h.page.data.editor, 'lesson');
+ h.page.newLessonSession();
+ assert.equal(h.page.data.form.startTime, '09:00');
  h.page.closeEditor();
- assert.equal(h.page.data.editor, 'session');
+ h.page.closeEditor();
+ assert.equal(h.page.data.editor, 'lessonBatch');
  assert.equal(h.page.data.form.courseName, '私教课');
- h.page.startLessonBatch();
 
  h.page.addBatchTime();
  assert.equal(h.page.data.batchTimes[1].time, '09:00');
@@ -414,6 +431,31 @@ test('historical batch carries the draft and sends selected times in one request
  });
  assert.equal(h.page.data.editor, '');
  assert.match(h.page.data.notice, /2 节历史课待核实/);
+});
+
+test('one past class uses the same editor with manual fallback and no debit price', async () => {
+ const path = memberLedgerPath + '/lessons';
+ const h = pageHarness('admin/studio-ledger/studio-ledger.js', {
+  [memberLedgerPath]: { member: ledgerMember, wallet: ledgerWallet(0) },
+  [path]: [{ id: 23, course_type: 'PRIVATE', coach_name: '测试教练', outcome: 'ATTENDED',
+   start_at: '2026-10-21T09:00:00', state: 'PENDING_VERIFY' }],
+  [path + '/batch']: 1, '/admin/schedules/options': new Error('不可用')
+ });
+ await h.page.onLoad({ id: 9 });
+ assert.equal(h.page.data.rows[0].lessonTitle, '私教课');
+ assert.match(h.page.data.rows[0].lessonMeta, /测试教练.*已上课/);
+ h.page.toggleLessonDetails({ currentTarget: { dataset: { id: 23 } } });
+ assert.equal(h.page.data.expandedLessonId, 23);
+ await h.page.startLessonBatch();
+ assert.ok(h.page.data.batchCourseFields.some(field => field.key === 'courseName'));
+ setLedgerForm(h.page, { courseName: '旧课程', coachName: '旧教练', reason: '线下记录' });
+ h.page.changeBatchTime({ currentTarget: { dataset: { index: 0, key: 'date' } }, detail: { value: '2026-10-21' } });
+ h.page.changeBatchTime({ currentTarget: { dataset: { index: 0, key: 'time' } }, detail: { value: '09:00' } });
+ await h.page.save();
+ const body = h.calls.find(call => call.verb === 'post').body;
+ assert.equal(body.decision, 'RECORD_ONLY');
+ assert.equal(body.price, '0');
+ assert.equal(body.starts.length, 1);
 });
 
 test('ledger warns before saving a historic charge when the receipt is later than the lesson', async () => {

@@ -467,6 +467,30 @@ class StudioLedgerHttpTest extends BookingFixture {
         assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size());
     }
 
+    @Test
+    void adminHistoryUsesClassTimeAndIdAsThePaginationCursor() throws Exception {
+        var admin = actor("ADMIN");
+        String member = ROOT + "/members/" + create(admin, "SHARED").path("id").asLong();
+        var oldest = StudioTime.today().minusDays(60).atTime(10, 0);
+        var later = java.util.stream.IntStream.range(0, 30).mapToObj(i -> oldest.plusDays(29 - i)).toList();
+        var batch = new LinkedHashMap<String, Object>(Map.of("courseName", "历史私教", "coachName", "教练甲",
+                "courseType", "PRIVATE", "price", "0", "decision", "RECORD_ONLY", "reason", "旧账", "starts", later));
+        String route = member + "/lessons";
+        assertEquals(30, post(route + "/batch", admin, batch));
+        batch.put("coachName", "教练乙");
+        batch.put("starts", List.of(oldest.minusDays(1), oldest));
+        assertEquals(2, post(route + "/batch", admin, batch));
+        var page = ok("GET", route, admin.token(), null, null);
+        assertEquals(30, page.size());
+        assertTrue(page.get(0).path("start_at").asText().startsWith(oldest.plusDays(29).toLocalDate().toString()));
+        assertEquals("教练乙", page.get(29).path("coach_name").asText());
+
+        var next = ok("GET", route + "?before=" + page.get(29).path("id").asLong(), admin.token(), null, null);
+        assertEquals(2, next.size());
+        assertEquals("教练甲", next.get(0).path("coach_name").asText());
+        assertTrue(next.get(0).path("start_at").asText().startsWith(oldest.toLocalDate().toString()));
+    }
+
     private JsonNode create(Actor admin, String mode) throws Exception {
         return ok("POST", ROOT + "/members", admin.token(), Map.of("nickname", "线下测试会员", "mode", mode), UUID.randomUUID().toString());
     }
