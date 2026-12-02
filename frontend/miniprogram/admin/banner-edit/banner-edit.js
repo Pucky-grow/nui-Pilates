@@ -59,7 +59,7 @@ Page({
     if (!selection || this.data.uploading || this.data.loading || this.data.submitting) return;
     this.setData({ uploading: true, uploadError: '', canRetryUpload: false });
     try {
-      const imageUrl = await uploadManagedImage(api, selection, { purpose: 'PUBLIC_ASSET' }, [1200, 900, 640, 480]);
+      const imageUrl = await uploadManagedImage(api, selection, { purpose: 'PUBLIC_ASSET' }, [1200, 900, 640, 480, 360]);
       this.imageSelection = null;
       this.setData({ imageUrl, imageMode: 'aspectFit', previewFailed: false });
     } catch (error) {

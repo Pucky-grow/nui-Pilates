@@ -31,14 +31,14 @@ function compress(path, width) {
       return;
     }
     wx.compressImage({
-      src: path, quality: 65, compressedWidth: width,
+      src: path, quality: width >= 640 ? 65 : 45, compressedWidth: width,
       success: image => image.tempFilePath ? resolve(image.tempFilePath) : failed(),
       fail: failed
     });
   });
 }
 
-async function uploadManagedImage(api, selection, fields, widths = [1024, 720, 480]) {
+async function uploadManagedImage(api, selection, fields, widths = [1024, 720, 480, 360]) {
   const assertContext = () => {
     if (selection.context !== imageContext()) {
       throw { code: 'UPLOAD_CONTEXT_CHANGED', message: '登录状态或服务环境已变化，请重新选择图片' };
@@ -56,7 +56,7 @@ async function uploadManagedImage(api, selection, fields, widths = [1024, 720, 4
       size = await fileSize(path);
     }
     if (size > MAX_NATIVE_FILE_BYTES) {
-      throw new Error('图片压缩失败，压缩后仍超过 500 KB，请选择较小的图片');
+      throw new Error('图片压缩失败，压缩后仍超过云托管上传上限，请选择较小的图片');
     }
   }
   assertContext();

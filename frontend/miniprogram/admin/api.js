@@ -88,7 +88,7 @@ function upload(path, filePath, formData = {}, { quiet = false } = {}) {
         const networkError = network(err);
         if (getApp().globalData.transport === 'cloudrun'
             && [err?.errCode, err?.code, networkError.errMsg].some(value => /(?:^|\D)-606001(?:\D|$)/.test(String(value)))) {
-          networkError.message = '云托管上传失败（-606001），请稍后重试';
+          networkError.message = '图片请求超过云托管上限（-606001），请换一张较小的图片';
         }
         reject(failure(networkError, quiet));
       },
