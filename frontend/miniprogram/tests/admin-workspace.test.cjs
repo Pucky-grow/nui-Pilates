@@ -43,7 +43,7 @@ test('cloud upload reports the SDK system error through inline feedback', async 
  } };
  const api = moduleAt('admin/api.js', { wx, getApp: () => ({ globalData: { transport: 'cloudrun' } }), require: () => transport });
  await assert.rejects(api.upload('/api/upload', 'synthetic.png', { purpose: 'PUBLIC_ASSET' }, { quiet: true }),
-  error => error.message === '云托管上传失败（-606001），请稍后重试');
+  error => error.message === '图片请求超过云托管上限（-606001），请换一张较小的图片');
 });
 test('GET removes empty filters and retains zero without altering mutation bodies',async()=>{const h=apiHarness();let p=h.api.get('/admin/members',{page:1,keyword:'',limit:0,userId:null});assert.equal(Object.keys(h.requests[0].data).join(','),'page,limit');h.requests[0].success({data:{code:0,data:[]}});h.requests[0].complete();await p;p=h.api.put('/admin/members/1',{validUntil:''});assert.equal(h.requests[1].data.validUntil,'');h.requests[1].success({data:{code:0}});h.requests[1].complete();await p;});
 test('workspace refreshes server roles before exposing menus',async()=>{const h=pageHarness('admin/home/home.js',{'/api/auth/me':{roles:['STORE_MANAGER'],permissions:['member:view','schedule:view','dashboard:view'],name:'隔离店长'},'/api/admin/workspace/summary':{todaySchedules:2}});await h.page.load();const entries=h.page.data.groups.flatMap(g=>g.items.map(x=>x.page));assert.ok(entries.includes('members'));assert.ok(entries.includes('bookings'));assert.ok(!entries.includes('rules'));assert.ok(!entries.includes('logs'));assert.equal(h.storage.get('adminRoles')[0],'STORE_MANAGER');});
@@ -689,8 +689,8 @@ test('Banner compresses a large selection before upload, keeps the old image on 
  const getApp = () => ({ globalData: { transport: 'cloudrun', baseUrl: '' } });
  const wx = {
   chooseMedia: options => { selected = options; },
-  getFileSystemManager: () => ({ stat: options => options.success({ stats: { size: options.path === 'large.jpg' ? 800 * 1024 : 300 * 1024 } }) }),
-  compressImage: options => { widths.push(options.compressedWidth); options.success({ tempFilePath: 'compressed.jpg' }); },
+  getFileSystemManager: () => ({ stat: options => options.success({ stats: { size: options.path === 'compressed-900.jpg' ? 75 * 1024 : 130 * 1024 } }) }),
+  compressImage: options => { widths.push(options.compressedWidth); options.success({ tempFilePath: 'compressed-' + options.compressedWidth + '.jpg' }); },
   showLoading() {}, hideLoading() {}, showToast() {}
  };
  const api = { upload: (path, file) => {
@@ -707,8 +707,8 @@ test('Banner compresses a large selection before upload, keeps the old image on 
  page.onImage();
  const first = selected.success({ tempFiles: [{ tempFilePath: 'large.jpg' }] });
  await new Promise(resolve => setImmediate(resolve));
- assert.equal(upload, 'compressed.jpg');
- assert.deepEqual(widths, [1200]);
+ assert.equal(upload, 'compressed-900.jpg');
+ assert.deepEqual(widths, [1200, 900]);
  assert.equal(page.data.uploading, true);
  finish.reject({ message: '网络错误' });
  await first;
@@ -794,7 +794,7 @@ test('large native coach images are compressed before upload while saving stays 
  let pending,uploadedPath;const widths=[];
  const component = managementForm({getApp:()=>({globalData:{transport:'cloudrun',baseUrl:''}}),
  wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'large.jpg',size:1024*1024}]}),
- getFileSystemManager:()=>({stat:o=>o.success({stats:{size:o.path==='compressed-720.jpg'?200*1024:800*1024}})}),
+ getFileSystemManager:()=>({stat:o=>o.success({stats:{size:o.path==='compressed-720.jpg'?70*1024:130*1024}})}),
  compressImage:o=>{widths.push(o.compressedWidth);o.success({tempFilePath:'compressed-'+o.compressedWidth+'.jpg'});}}}, {upload:async(p,file)=>{uploadedPath=file;return 'https://example.test/photo.png';}});
  const form={...component.methods,data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'avatar'}}});assert.equal(form.data.uploading,true);await pending;
@@ -810,7 +810,7 @@ test('oversized compression output never reaches native upload',async()=>{
  {upload:async()=>{uploads++;}});
  const form={...component.methods,data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'avatar'}}});await pending;
- assert.deepEqual(widths,[1024,720,480]);assert.equal(uploads,0);assert.equal(form.data.uploading,false);
+ assert.deepEqual(widths,[1024,720,480,360]);assert.equal(uploads,0);assert.equal(form.data.uploading,false);
  assert.match(form.data.uploadError, /图片压缩失败/);
 });
 

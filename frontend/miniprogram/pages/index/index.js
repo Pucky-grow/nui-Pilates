@@ -39,14 +39,14 @@ Page({
       api.home().then(data => {
         if (request !== this.contentRequest) return;
         const hotCourses = new Map();
-        for (const item of data.hotCourses || []) {
+        (data.hotCourses || []).forEach(item => {
           if (item.enabled !== false && item.enabled !== 0 && item.courseId && item.courseName && !hotCourses.has(item.courseId)) {
             hotCourses.set(item.courseId, { ...item, typeText: typeLabels[item.courseType] || '' });
           }
-        }
+        });
         this.setData({
           banners: (data.banners || []).filter(item => item.imageUrl?.trim()),
-          hotCourses: [...hotCourses.values()],
+          hotCourses: Array.from(hotCourses.values()),
           coaches: (data.coaches || [])
             .filter(item => item.enabled !== false && item.enabled !== 0 && item.coachId && item.coachName)
             .map(item => ({ ...item, initial: Array.from(item.coachName.trim())[0] || '' })),
