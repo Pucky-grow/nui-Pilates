@@ -22,12 +22,16 @@
   <!-- 教练/员工登录(折叠) -->
   <view class="staff">
     <view class="staff-toggle" bindtap="toggleStaffLogin">教练 / 员工登录 ›</view>
-    <view wx:if="{{showStaffLogin}}" class="card staff-form">
+    <form hidden="{{!showStaffLogin}}" class="card staff-form" bindsubmit="accountLogin">
       <text class="member-meta sub">首次登录后可在教练工作台绑定微信，之后即可微信一键登录</text>
-      <input class="input" placeholder="账号" value="{{username}}" bindinput="onUsername" />
-      <input class="input" placeholder="密码" password value="{{password}}" bindinput="onPassword" />
-      <button class="member-action secondary login-btn" bindtap="accountLogin">登录</button>
-    </view>
+      <input class="input" name="username" placeholder="账号" confirm-type="next" confirm-hold
+        bindinput="onUsername" bindblur="onUsername" bindfocus="clearStaffPasswordFocus" bindconfirm="confirmUsername" />
+      <block wx:for="{{[staffPasswordRevision]}}" wx:key="*this">
+        <input class="input" name="password" placeholder="密码" password focus="{{staffPasswordFocus}}"
+          confirm-type="done" bindinput="onPassword" bindblur="clearStaffPasswordFocus" bindconfirm="confirmPassword" />
+      </block>
+      <button class="member-action secondary login-btn" form-type="submit" loading="{{loggingIn}}" disabled="{{loggingIn}}">登录</button>
+    </form>
   </view>
 
   <!-- 完善资料弹层(新用户/缺少昵称时) -->
