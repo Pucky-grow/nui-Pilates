@@ -1,0 +1,10 @@
+<template name="studioBanner">
+  <view class="studio-banner-slide">
+    <image class="studio-banner-image" src="{{imageUrl}}" mode="{{imageMode || 'aspectFit'}}"
+      data-id="{{id}}" data-image="{{imageUrl}}" bindload="onBannerImageLoad" binderror="onBannerImageError" />
+    <view wx:if="{{title || subtitle}}" class="studio-banner-copy">
+      <view wx:if="{{title}}" class="studio-banner-title">{{title}}</view>
+      <view wx:if="{{subtitle}}" class="studio-banner-subtitle">{{subtitle}}</view>
+    </view>
+  </view>
+</template>

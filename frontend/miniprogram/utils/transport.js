@@ -188,9 +188,9 @@ function nativeUpload(options, config) {
         if (finished) return;
         if (!sameContext()) { rejectOnce(stale()); return; }
         const size = info && info.stats && info.stats.size;
-        if (!Number.isSafeInteger(size) || size < 1 || size > MAX_NATIVE_FILE_BYTES) {
-          rejectOnce({ message: '图片不能为空，请压缩至500KB以内' }); return;
-        }
+        if (!Number.isSafeInteger(size) || size < 0) { readFailure(); return; }
+        if (size === 0) { rejectOnce({ message: '选中的图片为空，请重新选择' }); return; }
+        if (size > MAX_NATIVE_FILE_BYTES) { rejectOnce({ message: '图片超过 500 KB，请选择较小的图片' }); return; }
         try {
           fs.readFile({
             filePath: options.filePath, position: 0, length: size,
@@ -244,4 +244,4 @@ function upload(options) {
   return wx.uploadFile({ ...rest, url: config.baseUrl + path });
 }
 
-module.exports = { settings, request, upload };
+module.exports = { settings, request, upload, MAX_NATIVE_FILE_BYTES };

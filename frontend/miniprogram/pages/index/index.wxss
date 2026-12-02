@@ -1,21 +1,9 @@
 @import "../../styles/member.wxss";
+@import "../../styles/studio-banner.wxss";
 
 .home-page { padding-top: 18rpx; }
-.home-banner, .studio-cover { overflow: hidden; border-radius: 24rpx; margin-bottom: 20rpx; }
-.home-banner { height: 324rpx; background: #e8ebdf; }
-.banner-slide { position: relative; height: 100%; }
-.banner-img { width: 100%; height: 100%; display: block; }
-.banner-copy {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 60rpx 28rpx 40rpx;
-  color: #fff;
-  background: linear-gradient(transparent, rgba(27, 34, 24, .8));
-}
-.banner-title { font-size: 38rpx; font-weight: 650; line-height: 1.35; }
-.banner-subtitle { margin-top: 6rpx; font-size: 26rpx; }
+.home-banner, .studio-cover { margin-bottom: 20rpx; }
+.studio-cover { border-radius: 24rpx; }
 .studio-cover { padding: 30rpx 28rpx; color: #344430; background: #e8ede2; }
 .studio-cover-name { font-size: 40rpx; font-weight: 650; }
 .studio-cover-caption { margin-top: 4rpx; color: #4e6048; }
@@ -36,6 +24,8 @@
 .row-title { color: #39352f; font-size: 29rpx; font-weight: 600; line-height: 1.45; }
 .row-arrow { flex-shrink: 0; color: #54654b; font-size: 36rpx; line-height: 1; }
 .compact-list { padding: 0 24rpx; }
+.recommended-cover { display: block; flex-shrink: 0; width: 148rpx; height: 108rpx; border-radius: 14rpx; background: #e9eee3; }
+.recommended-placeholder { background: linear-gradient(135deg, #f0f2ea, #dce6d6); }
 .coach-avatar { flex-shrink: 0; width: 76rpx; height: 76rpx; }
 .studio-row { margin-top: 20rpx; padding: 22rpx 26rpx; background: #eff3e9; }
 .home-link { padding: 8rpx 0 8rpx 16rpx; min-height: 56rpx; }

@@ -53,6 +53,7 @@ public class HomeController {
                         m.put("courseId", s.getCourseId());
                         m.put("courseName", s.getCourseName());
                         m.put("courseType", s.getCourseType());
+                        m.put("courseCover", s.getCourseCover());
                         return m;
                     }).toList();
         }

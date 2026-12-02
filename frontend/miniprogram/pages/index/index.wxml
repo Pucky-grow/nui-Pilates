@@ -1,3 +1,5 @@
+<import src="../../templates/studio-banner.wxml" />
+
 <template name="nextClass">
   <view class="member-card next-class">
     <view class="member-between">
@@ -17,26 +19,16 @@
   </view>
 </template>
 
-<template name="studioSlide">
-  <view class="banner-slide">
-    <image class="banner-img" src="{{banner.imageUrl}}" mode="aspectFill" data-id="{{banner.id}}" data-image="{{banner.imageUrl}}" binderror="hideBanner" />
-    <view wx:if="{{banner.title || banner.subtitle}}" class="banner-copy">
-      <view wx:if="{{banner.title}}" class="banner-title">{{banner.title}}</view>
-      <view wx:if="{{banner.subtitle}}" class="banner-subtitle">{{banner.subtitle}}</view>
-    </view>
-  </view>
-</template>
-
 <view class="member-page home-page">
   <template wx:if="{{nextBooking.canCheckin}}" is="nextClass" data="{{booking: nextBooking}}" />
 
-  <swiper wx:if="{{banners.length > 1}}" class="home-banner" autoplay circular interval="5000" indicator-dots indicator-color="rgba(255, 255, 255, .55)" indicator-active-color="#fff">
+  <swiper wx:if="{{banners.length > 1}}" class="studio-banner-frame home-banner" autoplay circular interval="5000" indicator-dots indicator-color="rgba(255, 255, 255, .55)" indicator-active-color="#fff">
     <swiper-item wx:for="{{banners}}" wx:key="id">
-      <template is="studioSlide" data="{{banner: item}}" />
+      <template is="studioBanner" data="{{...item}}" />
     </swiper-item>
   </swiper>
-  <view wx:elif="{{banners.length}}" class="home-banner">
-    <template is="studioSlide" data="{{banner: banners[0]}}" />
+  <view wx:elif="{{banners.length}}" class="studio-banner-frame home-banner">
+    <template is="studioBanner" data="{{...banners[0]}}" />
   </view>
   <view wx:else class="studio-cover" bindtap="goAbout">
     <view class="studio-cover-name">{{studio.name || '优仪普拉提'}}</view>
@@ -74,6 +66,9 @@
     <view class="member-heading member-section">门店推荐</view>
     <view class="member-card compact-list">
       <view wx:for="{{hotCourses}}" wx:key="courseId" class="member-line open-row" bindtap="goCourseDetail" data-id="{{item.courseId}}">
+        <image wx:if="{{item.courseCover}}" class="recommended-cover" src="{{item.courseCover}}" mode="aspectFill"
+          data-id="{{item.courseId}}" data-image="{{item.courseCover}}" binderror="onCourseCoverError" />
+        <view wx:else class="recommended-cover recommended-placeholder" aria-hidden="true" />
         <view class="row-copy">
           <view class="row-title">{{item.courseName}}</view>
           <view wx:if="{{item.typeText}}" class="member-meta">{{item.typeText}}</view>
