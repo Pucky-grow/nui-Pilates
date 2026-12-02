@@ -2,6 +2,15 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.join(__dirname,'..');
 const createTransport=require('./support/transport.cjs');
 function moduleAt(file,context={}){const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(root,file),'utf8'),{module,console,Date,Promise,setTimeout,clearTimeout,...context},{filename:file});return module.exports;}
+function managementForm(context = {}, api = {}) {
+ let form;
+ const managedImage = moduleAt('admin/managed-image.js', { ...context, require: () => require('../utils/transport') });
+ moduleAt('admin/components/management-form/index.js', {
+  ...context, Component: value => { form = value; },
+  require: name => name === '../../api' ? api : managedImage
+ });
+ return form;
+}
 function apiHarness(){
  const storage=new Map([['adminToken','test-token'],['adminRoles',['ADMIN']]]),requests=[],toasts=[],app={globalData:{baseUrl:'http://127.0.0.1:8090'}};let cleared=0,launched=0;
  const wx={getStorageSync:k=>storage.get(k),showLoading(){},hideLoading(){},showToast:o=>toasts.push(o.title),reLaunch(){launched++;},request:o=>requests.push(o),uploadFile:o=>requests.push(o)};
@@ -25,6 +34,17 @@ function pageHarness(file,responses={}) {
 test('admin requests fail closed without endpoint or token',async()=>{const h=apiHarness();h.app.globalData.baseUrl='';await assert.rejects(h.api.get('/admin/members'));assert.equal(h.requests.length,0);h.app.globalData.baseUrl='http://127.0.0.1:8090';h.storage.clear();await assert.rejects(h.api.get('/admin/members'));assert.equal(h.requests.length,0);});
 test('admin token expiry clears every identity and does not fall back to member login',async()=>{const h=apiHarness();const promise=h.api.get('/admin/members');const req=h.requests[0];assert.equal(req.header.Authorization,'Bearer test-token');req.success({data:{code:40100,message:'expired'}});req.complete();await assert.rejects(promise);assert.equal(h.cleared,1);assert.equal(h.launched,1);assert.equal(h.requests.length,1);});
 test('network failure retains wx errMsg and explains loopback address',async()=>{const h=apiHarness();const promise=h.api.get('/admin/members');h.requests[0].fail({errMsg:'request:fail connect refused'});h.requests[0].complete();await assert.rejects(promise,e=>e.errMsg==='request:fail connect refused'&&e.message.includes('真机'));});
+test('cloud upload reports the SDK system error through inline feedback', async () => {
+ const wx = { getStorageSync: () => 'synthetic-admin', showToast: () => assert.fail('inline errors should not also toast') };
+ const transport = { settings() {}, upload(options) {
+  const error = { errCode: -606001, errMsg: 'cloud.callContainer:fail system error' };
+  options.fail(error);
+  options.complete(error);
+ } };
+ const api = moduleAt('admin/api.js', { wx, getApp: () => ({ globalData: { transport: 'cloudrun' } }), require: () => transport });
+ await assert.rejects(api.upload('/api/upload', 'synthetic.png', { purpose: 'PUBLIC_ASSET' }, { quiet: true }),
+  error => error.message === '云托管上传失败（-606001），请稍后重试');
+});
 test('GET removes empty filters and retains zero without altering mutation bodies',async()=>{const h=apiHarness();let p=h.api.get('/admin/members',{page:1,keyword:'',limit:0,userId:null});assert.equal(Object.keys(h.requests[0].data).join(','),'page,limit');h.requests[0].success({data:{code:0,data:[]}});h.requests[0].complete();await p;p=h.api.put('/admin/members/1',{validUntil:''});assert.equal(h.requests[1].data.validUntil,'');h.requests[1].success({data:{code:0}});h.requests[1].complete();await p;});
 test('workspace refreshes server roles before exposing menus',async()=>{const h=pageHarness('admin/home/home.js',{'/api/auth/me':{roles:['STORE_MANAGER'],permissions:['member:view','schedule:view','dashboard:view'],name:'隔离店长'},'/api/admin/workspace/summary':{todaySchedules:2}});await h.page.load();const entries=h.page.data.groups.flatMap(g=>g.items.map(x=>x.page));assert.ok(entries.includes('members'));assert.ok(entries.includes('bookings'));assert.ok(!entries.includes('rules'));assert.ok(!entries.includes('logs'));assert.equal(h.storage.get('adminRoles')[0],'STORE_MANAGER');});
 test('optional fee check failure preserves member and ledger menus', async () => {
@@ -637,7 +657,7 @@ test('all registered admin routes and event handlers resolve to existing files a
 });
 
 test('management form preserves numeric zero and selects actual option ID',()=>{
- let component;moduleAt('admin/components/management-form/index.js',{Component:c=>component=c});
+ const component = managementForm();
  const form={data:{rows:[]},setData(v){Object.assign(this.data,v);},triggerEvent(name,detail){this.event={name,detail};}};
  component.observers['fields,value'].call(form,[{key:'gender',type:'select',options:[{value:0,label:'未设置'},{value:2,label:'女'}]}],{gender:0});
  assert.equal(form.data.rows[0].current,0);assert.equal(form.data.rows[0].selected,'未设置');
@@ -645,7 +665,7 @@ test('management form preserves numeric zero and selects actual option ID',()=>{
  assert.equal(form.event.detail.value,2);
 });
 test('management form treats dotted configuration keys as literal keys',()=>{
- let component;moduleAt('admin/components/management-form/index.js',{Component:c=>component=c});
+ const component = managementForm();
  const form={data:{rows:[]},setData(v){Object.assign(this.data,v);}};
  component.observers['fields,value'].call(form,[{key:'booking.max_per_day',type:'number'}],{'booking.max_per_day':3});
  assert.equal(form.data.rows[0].current,3);
@@ -661,12 +681,54 @@ test('missing banner detail cannot be submitted as a replacement',async()=>{
  await h.page.load();assert.match(h.page.data.error,/不存在/);h.page.setData({imageUrl:'https://example.test/test.png'});h.page.submit();
  assert.equal(h.calls.filter(c=>c.verb==='put'||c.verb==='post').length,0);
 });
-test('uploaded image is resolved to a reachable backend URL before storing form value',async()=>{
- let component,pending;moduleAt('admin/components/management-form/index.js',{
-  Component:c=>component=c,getApp:()=>({globalData:{baseUrl:'https://isolated.example.test'}}),
-  wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'local-image'}]})},require:()=>({upload:async()=>'/uploads/fake.png'})
+
+test('Banner compresses a large selection before upload, keeps the old image on failure and retries', async () => {
+ let definition, selected, upload, finish;
+ const widths = [];
+ const original = 'https://example.test/old.jpg';
+ const getApp = () => ({ globalData: { transport: 'cloudrun', baseUrl: '' } });
+ const wx = {
+  chooseMedia: options => { selected = options; },
+  getFileSystemManager: () => ({ stat: options => options.success({ stats: { size: options.path === 'large.jpg' ? 800 * 1024 : 300 * 1024 } }) }),
+  compressImage: options => { widths.push(options.compressedWidth); options.success({ tempFilePath: 'compressed.jpg' }); },
+  showLoading() {}, hideLoading() {}, showToast() {}
+ };
+ const api = { upload: (path, file) => {
+  upload = file;
+  return new Promise((resolve, reject) => { finish = { resolve, reject }; });
+ } };
+ moduleAt('admin/banner-edit/banner-edit.js', {
+  Page: page => { definition = page; }, getApp, wx,
+  require: name => name === '../api' ? api : (name.includes('managed-image')
+   ? moduleAt('admin/managed-image.js', { getApp, wx, require })
+   : require('../utils/banner-image'))
  });
- const form={data:{disabled:false},setData(v){Object.assign(this.data,v);},triggerEvent(name,detail){if(name==='change')this.changed=detail;}};
+ const page = { ...definition, data: { ...definition.data, imageUrl: original }, setData(values) { Object.assign(this.data, values); } };
+ page.onImage();
+ const first = selected.success({ tempFiles: [{ tempFilePath: 'large.jpg' }] });
+ await new Promise(resolve => setImmediate(resolve));
+ assert.equal(upload, 'compressed.jpg');
+ assert.deepEqual(widths, [1200]);
+ assert.equal(page.data.uploading, true);
+ finish.reject({ message: '网络错误' });
+ await first;
+ assert.equal(page.data.imageUrl, original);
+ assert.equal(page.data.uploadError, '网络错误');
+ const retry = page.retryImage();
+ await new Promise(resolve => setImmediate(resolve));
+ finish.resolve('https://example.test/new.jpg');
+ await retry;
+ assert.equal(page.data.imageUrl, 'https://example.test/new.jpg');
+ assert.equal(page.data.uploadError, '');
+ assert.equal(page.data.uploading, false);
+});
+test('uploaded image is resolved to a reachable backend URL before storing form value',async()=>{
+ let pending;
+ const component = managementForm({
+  getApp:()=>({globalData:{baseUrl:'https://isolated.example.test'}}),
+  wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'local-image'}]})}
+ }, {upload:async()=>'/uploads/fake.png'});
+ const form={...component.methods,data:{rows:[{key:'cover'}],disabled:false},setData(v){Object.assign(this.data,v);},triggerEvent(name,detail){if(name==='change')this.changed=detail;}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'cover'}}});await pending;
  assert.equal(form.changed.value,'https://isolated.example.test/uploads/fake.png');
 });
@@ -715,10 +777,10 @@ test('returning to hot-course/team management refreshes details while preserving
 });
 
 test('image upload reports pending state and renders an actual image preview',async()=>{
- let component,finish,pending;const events=[];
- moduleAt('admin/components/management-form/index.js',{Component:c=>component=c,getApp:()=>({globalData:{baseUrl:''}}),
-  wx:{chooseMedia:o=>{pending=o.success({tempFiles:[{tempFilePath:'synthetic.png'}]});}},require:()=>({upload:()=>new Promise(resolve=>finish=resolve)})});
- const form={data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(name,detail){events.push({name,detail});}};
+ let finish,pending;const events=[];
+ const component = managementForm({getApp:()=>({globalData:{baseUrl:''}}),
+  wx:{chooseMedia:o=>{pending=o.success({tempFiles:[{tempFilePath:'synthetic.png'}]});}}}, {upload:()=>new Promise(resolve=>finish=resolve)});
+ const form={...component.methods,data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(name,detail){events.push({name,detail});}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'avatar'}}});
  assert.equal(form.data.uploading,true);assert.equal(events[0].name,'uploadstate');
  await Promise.resolve();finish('https://example.test/new.png');await pending;
@@ -729,34 +791,35 @@ test('image upload reports pending state and renders an actual image preview',as
 });
 
 test('large native coach images are compressed before upload while saving stays blocked',async()=>{
- let component,pending,uploadedPath;const widths=[];
- moduleAt('admin/components/management-form/index.js',{Component:c=>component=c,getApp:()=>({globalData:{transport:'cloudrun',baseUrl:''}}),
+ let pending,uploadedPath;const widths=[];
+ const component = managementForm({getApp:()=>({globalData:{transport:'cloudrun',baseUrl:''}}),
  wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'large.jpg',size:1024*1024}]}),
  getFileSystemManager:()=>({stat:o=>o.success({stats:{size:o.path==='compressed-720.jpg'?200*1024:800*1024}})}),
- compressImage:o=>{widths.push(o.compressedWidth);o.success({tempFilePath:'compressed-'+o.compressedWidth+'.jpg'});}},require:()=>({upload:async(p,file)=>{uploadedPath=file;return 'https://example.test/photo.png';}})});
- const form={data:{rows:[],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
+ compressImage:o=>{widths.push(o.compressedWidth);o.success({tempFilePath:'compressed-'+o.compressedWidth+'.jpg'});}}}, {upload:async(p,file)=>{uploadedPath=file;return 'https://example.test/photo.png';}});
+ const form={...component.methods,data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'avatar'}}});assert.equal(form.data.uploading,true);await pending;
  assert.deepEqual(widths,[1024,720]);assert.equal(uploadedPath,'compressed-720.jpg');assert.equal(form.data.uploading,false);
 });
 
 test('oversized compression output never reaches native upload',async()=>{
- let component,pending,uploads=0;const widths=[],toasts=[];
- moduleAt('admin/components/management-form/index.js',{Component:c=>component=c,getApp:()=>({globalData:{transport:'cloudrun',baseUrl:''}}),
+ let pending,uploads=0;const widths=[];
+ const component = managementForm({getApp:()=>({globalData:{transport:'cloudrun',baseUrl:''}}),
  wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'large.png'}]}),
  getFileSystemManager:()=>({stat:o=>o.success({stats:{size:800*1024}})}),
- compressImage:o=>{widths.push(o.compressedWidth);o.success({tempFilePath:'compressed.png'});},showToast:o=>toasts.push(o.title)},
- require:()=>({upload:async()=>{uploads++;}})});
- const form={data:{rows:[],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
+ compressImage:o=>{widths.push(o.compressedWidth);o.success({tempFilePath:'compressed.png'});}}},
+ {upload:async()=>{uploads++;}});
+ const form={...component.methods,data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'avatar'}}});await pending;
  assert.deepEqual(widths,[1024,720,480]);assert.equal(uploads,0);assert.equal(form.data.uploading,false);
- assert.ok(toasts[0].includes('图片压缩失败'));
+ assert.match(form.data.uploadError, /图片压缩失败/);
 });
 
 test('changing account during image preparation prevents uploading the previous selection',async()=>{
- let component,pending,uploads=0;const globalData={transport:'cloudrun',baseUrl:'',authEpoch:1};
- moduleAt('admin/components/management-form/index.js',{Component:c=>component=c,getApp:()=>({globalData}),
- wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'selection.png',size:100}]}),getFileSystemManager:()=>({stat:o=>o.success({stats:{size:100}})}),showToast(){}},require:()=>({upload:async()=>{uploads++;return 'https://example.test/photo.png';}})});
- const form={data:{rows:[],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
+ let pending,uploads=0;const globalData={transport:'cloudrun',baseUrl:'',authEpoch:1};
+ const component = managementForm({getApp:()=>({globalData}),
+ wx:{chooseMedia:o=>pending=o.success({tempFiles:[{tempFilePath:'selection.png',size:100}]}),getFileSystemManager:()=>({stat:o=>o.success({stats:{size:100}})})}},
+ {upload:async()=>{uploads++;return 'https://example.test/photo.png';}});
+ const form={...component.methods,data:{rows:[{key:'avatar'}],disabled:false,imageErrors:{}},setData(v){Object.assign(this.data,v);},triggerEvent(){}};
  component.methods.image.call(form,{currentTarget:{dataset:{key:'avatar'}}});globalData.authEpoch=2;await pending;
  assert.equal(uploads,0);assert.equal(form.data.uploading,false);
 });

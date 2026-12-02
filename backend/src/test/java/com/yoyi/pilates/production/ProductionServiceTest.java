@@ -62,6 +62,25 @@ class ProductionServiceTest extends BookingFixture {
   assertThrows(BusinessException.class,()->files.upload(new MockMultipartFile("file","fake.png","image/png","<script>".getBytes()),"AVATAR",null));
   actor(1,"ADMIN",Set.of("ADMIN"));var material=files.upload(new MockMultipartFile("file","cover.png","image/png",bytes.toByteArray()),"PUBLIC_ASSET",null);SecurityContextHolder.clearContext();assertArrayEquals(bytes.toByteArray(),files.content(material.get("objectId"),true,0,null));assertThrows(BusinessException.class,()->files.content(id,true,0,null));
  }
+ @Test void homeRecommendationsExposeTheCatalogCoverWithOrWithoutManualPlacement() throws Exception {
+  String cover = "https://example.test/courses/pilates-cover.jpg";
+  var course = courses.selectById(courseId);
+  course.setCover(cover);
+  courses.updateById(course);
+  var client = HttpClient.newHttpClient();
+  var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/home")).GET().build();
+  var json = new com.fasterxml.jackson.databind.ObjectMapper();
+  var fallback = json.readTree(client.send(request, HttpResponse.BodyHandlers.ofString()).body())
+    .path("data").path("hotCourses").path(0);
+  assertEquals(courseId.longValue(), fallback.path("courseId").asLong());
+  assertEquals(cover, fallback.path("courseCover").asText());
+
+  jdbc.update("INSERT INTO home_hot_course(course_id,sort,enabled) VALUES(?,0,1)", courseId);
+  var configured = json.readTree(client.send(request, HttpResponse.BodyHandlers.ofString()).body())
+    .path("data").path("hotCourses").path(0);
+  assertEquals(courseId.longValue(), configured.path("courseId").asLong());
+  assertEquals(cover, configured.path("courseCover").asText());
+ }
  @Test void outboxCommitRollbackRetryAndRedeliveryHaveOneBusinessEffect(){
   assertThrows(IllegalStateException.class,()->new TransactionTemplate(transactions).execute(tx->{publisher.publish("test",DomainEvent.of("TEST","rolled-back",Map.of()));throw new IllegalStateException("rollback");}));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class));
   Long id=bookings.book(userId,scheduleId,null,null);assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class));

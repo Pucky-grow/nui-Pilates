@@ -15,7 +15,7 @@ test('admin account page reads the real list response field and preserves paging
 });
 for(const channel of ['admin','coach-end'])test(channel+' upload returns readable preview URL instead of object reference',async()=>{
  const readable='https://isolated.example.test/media/public/synthetic-object';
- const wx={getStorageSync:key=>key==='roles'?['COACH']:'synthetic',showLoading(){},hideLoading(){},uploadFile(options){options.success({data:JSON.stringify({code:0,data:{url:'/media/ref/synthetic-object',previewUrl:readable}})});options.complete?.();}};
+ const wx={getStorageSync:key=>key==='roles'?['COACH']:'synthetic',showLoading(){},hideLoading(){},uploadFile(options){options.success({statusCode:200,data:JSON.stringify({code:0,data:{url:'/media/ref/synthetic-object',previewUrl:readable}})});options.complete?.();}};
  const module={exports:{}};
  const getApp=()=>({globalData:{baseUrl:'https://isolated.example.test'}});
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../'+channel+'/api.js'),'utf8'),{module,exports:module.exports,getApp,wx,require:p=>p.includes('transport')?createTransport(wx,getApp):{}});

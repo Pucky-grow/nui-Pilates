@@ -12,7 +12,8 @@
 .claim-link { margin-top: 14rpx; }
 .staff { margin-top: 20rpx; }
 .staff-toggle { text-align: center; font-size: 28rpx; color: #625d52; padding: 16rpx 0; }
-.staff-form { padding: 24rpx; margin-top: 12rpx; }
+.staff-card { box-sizing: border-box; width: 100%; margin-top: 12rpx; padding: 24rpx 28rpx 28rpx; }
+.staff-form { display: block; width: 100%; }
 .sub { font-size: 22rpx; margin-bottom: 16rpx; display: block; }
 .input { border: 2rpx solid var(--line); border-radius: 12rpx; padding: 18rpx; margin-bottom: 20rpx; }
 .login-btn { margin-top: 8rpx; }

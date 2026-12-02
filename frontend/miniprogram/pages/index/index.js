@@ -1,6 +1,7 @@
 const api = require('../../services/api');
 const http = require('../../utils/request');
 const { bookingGroups, bookingDisplay, scheduleDisplay, typeLabels } = require('../../utils/member-booking');
+const { bannerImageMode } = require('../../utils/banner-image');
 
 Page({
   data: {
@@ -59,9 +60,22 @@ Page({
       }).catch(() => {})
     ]);
   },
-  hideBanner(e) {
+  onBannerImageLoad(e) {
+    const { id, image } = e.currentTarget.dataset;
+    const index = this.data.banners.findIndex(item => String(item.id) === String(id) && item.imageUrl === image);
+    const mode = bannerImageMode(e.detail);
+    if (index >= 0 && this.data.banners[index].imageMode !== mode) {
+      this.setData({ [`banners[${index}].imageMode`]: mode });
+    }
+  },
+  onBannerImageError(e) {
     const { id, image } = e.currentTarget.dataset;
     this.setData({ banners: this.data.banners.filter(item => String(item.id) !== String(id) || item.imageUrl !== image) });
+  },
+  onCourseCoverError(e) {
+    const { id, image } = e.currentTarget.dataset;
+    const index = this.data.hotCourses.findIndex(item => String(item.courseId) === String(id) && item.courseCover === image);
+    if (index >= 0) this.setData({ [`hotCourses[${index}].courseCover`]: '' });
   },
   goCourse() { wx.switchTab({ url: '/pages/course/course' }); },
   goPrivate() { wx.navigateTo({ url: '/pages/private-booking/private-booking' }); },
