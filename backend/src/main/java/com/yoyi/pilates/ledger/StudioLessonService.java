@@ -496,19 +496,20 @@ class StudioLessonService {
     }
 
     List<Map<String, Object>> lessons(long memberId, long before, boolean admin) {
-        if (admin) {
-            return db.view("""
-                    SELECT l.*,s.course_name,s.coach_name,s.course_type,s.start_at,s.schedule_id
-                    FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
-                    WHERE l.member_id=? AND l.id<? ORDER BY l.id DESC LIMIT 30
-                    """, memberId, before);
-        }
         LocalDateTime cursorTime = null;
         if (before != Long.MAX_VALUE) {
             cursorTime = db.require("""
                     SELECT s.start_at FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
                     WHERE l.member_id=? AND l.id=?
                     """, memberId, before).time("start_at");
+        }
+        if (admin) {
+            return db.view("""
+                    SELECT l.*,s.course_name,s.coach_name,s.course_type,s.start_at,s.schedule_id
+                    FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
+                    WHERE l.member_id=? AND (? IS NULL OR s.start_at<? OR (s.start_at=? AND l.id<?))
+                    ORDER BY s.start_at DESC,l.id DESC LIMIT 30
+                    """, memberId, cursorTime, cursorTime, cursorTime, before);
         }
         return db.view("""
                 SELECT l.id,l.booking_id,l.outcome,l.settlement,l.settlement_basis,l.amount_fen,l.bucket,

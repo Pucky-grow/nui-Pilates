@@ -142,8 +142,8 @@ test('staff login page uses native transport and stores only the matching role i
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../pages/login/login.js'), 'utf8'),
     { module, wx: h.wx, getApp: () => h.app, Page: value => { definition = value; }, setTimeout,
       require: name => name.includes('transport') ? h.transport : { clearAuth() {}, captureAuthContext() { return {}; }, isAuthContextCurrent() { return true; } } });
-  const page = { ...definition, data: { agreed: true, username: 'synthetic-owner', password: 'synthetic-password' }, setData(value) { Object.assign(this.data, value); } };
-  page.accountLogin();
+  const page = { ...definition, data: { ...definition.data, agreed: true }, setData(value) { Object.assign(this.data, value); } };
+  page.accountLogin({ detail: { value: { username: 'synthetic-owner', password: 'synthetic-password' } } });
   const call = h.calls.find(x => x.kind === 'native').value;
   assert.equal(call.path, '/api/auth/admin-login');
   assert.equal(call.data.username, 'synthetic-owner');
@@ -151,7 +151,8 @@ test('staff login page uses native transport and stores only the matching role i
   call.complete();
   assert.equal(h.storage.get('adminToken'), 'synthetic-admin');
   assert.equal(h.storage.has('token'), false); assert.equal(h.storage.has('coachToken'), false);
-  assert.equal(page.data.password, ''); assert.equal(page.data.loggingIn, false);
+  assert.equal(page.staffPassword, ''); assert.equal(page.data.staffPasswordRevision, 1);
+  assert.equal(page.data.loggingIn, false);
 });
 
 test('native configuration candidate disables Mock and rejects incomplete service identity', () => {

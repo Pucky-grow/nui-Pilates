@@ -5,11 +5,11 @@
   <view wx:if="{{editor}}" class="card">
     <view class="heading">{{title}}</view>
     <view wx:if="{{editorHint}}" class="editor-hint">{{editorHint}}</view>
-    <view wx:if="{{editor === 'lesson' || offerBatch}}" class="actions recording-actions">
-      <button wx:if="{{editor === 'lesson'}}" class="ledger-secondary" size="mini" disabled="{{busy}}" bindtap="newLessonSession">新建历史场次</button>
-      <button wx:if="{{offerBatch && !form.bookingId && !form.sessionId && !form.sessionOverride && !form.scheduleId && !form.sourceRef}}" class="ledger-secondary" size="mini" disabled="{{busy}}" bindtap="startLessonBatch">批量补录</button>
+    <view wx:if="{{editor === 'lesson'}}" class="actions recording-actions">
+      <button class="ledger-secondary" size="mini" disabled="{{busy}}" bindtap="newLessonSession">新建历史场次</button>
     </view>
-    <management-form fields="{{fields}}" value="{{form}}" disabled="{{busy}}" bindchange="change"/>
+    <management-form wx:if="{{editor === 'lessonBatch'}}" fields="{{batchCourseFields}}" value="{{form}}" disabled="{{busy}}" bindchange="change"/>
+    <management-form wx:else fields="{{fields}}" value="{{form}}" disabled="{{busy}}" bindchange="change"/>
     <view wx:if="{{editor === 'lessonBatch'}}" class="batch-times">
       <view class="section-actions">
         <view class="heading">上课时间</view>
@@ -26,6 +26,10 @@
       </view>
       <button class="ledger-secondary inline-action" size="mini" disabled="{{busy || batchTimes.length >= batchLimit}}" bindtap="addBatchTime">＋ 添加时间</button>
     </view>
+    <block wx:if="{{editor === 'lessonBatch'}}">
+      <management-form fields="{{fields}}" value="{{form}}" disabled="{{busy}}" bindchange="change"/>
+      <button class="ledger-link inline-action lesson-more" size="mini" disabled="{{busy || batchTimes.length > 1}}" bindtap="openLessonOptions">更多选项（单节） ›</button>
+    </block>
     <view wx:if="{{editor === 'lesson' && lessonCheck}}" class="lesson-check {{lessonCheck.blocked ? 'needs-attention' : ''}}">
       <view class="lesson-check-title">{{lessonCheck.title}}</view>
       <view wx:if="{{lessonCheck.detail}}">{{lessonCheck.detail}}</view>
@@ -33,7 +37,7 @@
     </view>
     <view class="ledger-actions editor-actions">
       <button class="ledger-primary" disabled="{{busy || needsRefresh}}" loading="{{busy}}" bindtap="save">{{editor === 'lessonBatch' ? '保存 ' + batchTimes.length + ' 节待核实' : saveText}}</button>
-      <button class="ledger-secondary" disabled="{{busy}}" bindtap="closeEditor">{{editor === 'session' ? '退出场次编辑' : editor === 'lessonBatch' ? '取消' : '退出编辑'}}</button>
+      <button class="ledger-secondary" disabled="{{busy}}" bindtap="closeEditor">{{editor === 'session' ? '退出场次编辑' : fromBatch ? '返回补录' : '取消'}}</button>
     </view>
   </view>
   <block wx:else>
@@ -102,8 +106,7 @@
     <view wx:if="{{member.id && !settingsOpen && (tab === 'lessons' || tab === 'receipts')}}" class="card tab-operations">
       <view class="account-meta">{{tab === 'lessons' ? '保存补录后，再核实课程和费用。' : '单据核实后，可查看是否计入余额。'}}</view>
       <view wx:if="{{tab === 'lessons'}}" class="actions">
-        <button class="ledger-primary" size="mini" data-kind="lesson" disabled="{{busy || needsRefresh}}" bindtap="showEditor">补录历史课</button>
-        <button class="ledger-secondary" size="mini" disabled="{{busy || needsRefresh}}" bindtap="startLessonBatch">批量补录</button>
+        <button class="ledger-primary" size="mini" disabled="{{busy || needsRefresh}}" bindtap="startLessonBatch">补录历史课</button>
       </view>
       <view wx:else class="actions">
         <button class="ledger-primary" size="mini" data-kind="recharge" disabled="{{busy || needsRefresh}}" bindtap="showEditor">补录充值</button>
@@ -137,21 +140,28 @@
     <view wx:for="{{rows}}" wx:key="id" class="card">
       <view wx:if="{{tab === 'lessons' || tab === 'receipts'}}">
         <view class="record-heading">
-          <view class="heading">{{item.course_name || item.kindText}} <text class="account-meta">#{{item.id}}</text></view>
+          <view class="heading">{{tab === 'lessons' ? item.lessonTitle : item.kindText}}<text wx:if="{{tab === 'receipts'}}" class="account-meta"> #{{item.id}}</text></view>
           <text class="record-state {{item.state === 'PENDING_VERIFY' || item.settlement === 'WAITING_BALANCE' ? 'pending' : ''}}">{{item.stateText}}</text>
         </view>
-        <view class="account-meta">{{item.timeText}} {{item.outcomeText}} {{item.basisText}}</view>
+        <view class="account-meta">{{tab === 'lessons' ? item.lessonMeta : item.timeText}}</view>
         <view wx:if="{{tab === 'receipts'}}" class="record-amount">¥{{item.amountText}}</view>
         <view wx:elif="{{item.settlement === 'POSTED' || item.settlement === 'WAITING_BALANCE'}}" class="record-amount">{{item.settlement === 'POSTED' ? '已扣' : '应扣'}} ¥{{item.amountText}}</view>
         <view wx:elif="{{item.originalFeeText}}" class="record-amount">{{item.decision === 'MANUAL' ? '填报扣费' : '原费用'}} ¥{{item.originalFeeText}}</view>
         <view wx:if="{{item.settlement === 'WAITING_BALANCE'}}" class="account-meta">待结算。点「核对并结算」查看账户余额和扣款条件。</view>
-        <view wx:if="{{item.reason}}">{{item.reason}}</view>
+        <view wx:if="{{tab === 'receipts' && item.reason}}">{{item.reason}}</view>
         <view class="actions">
           <button wx:if="{{item.state === 'PENDING_VERIFY'}}" class="ledger-primary" size="mini" data-id="{{item.id}}" data-type="{{tab}}" data-action="verify" disabled="{{busy || needsRefresh}}" bindtap="review">{{tab === 'receipts' ? '核实单据' : '核实课程'}}</button>
           <button wx:if="{{item.settlement === 'WAITING_BALANCE'}}" class="ledger-primary" size="mini" data-id="{{item.id}}" data-type="{{tab}}" data-action="settle" disabled="{{busy || needsRefresh}}" bindtap="review">核对并结算</button>
-          <button wx:if="{{item.state === 'PENDING_VERIFY' || item.state === 'RETURNED' || item.state === 'REVERSED'}}" class="ledger-secondary" size="mini" data-id="{{item.id}}" data-kind="{{tab === 'lessons' ? 'lesson' : 'receipt'}}" disabled="{{busy || needsRefresh}}" bindtap="showEditor">修改记录</button>
-          <button wx:if="{{item.state === 'PENDING_VERIFY' || item.settlement === 'WAITING_BALANCE'}}" class="ledger-link" size="mini" data-id="{{item.id}}" data-type="{{tab}}" data-action="return" disabled="{{busy || needsRefresh}}" bindtap="review">退回修改</button>
-          <button wx:if="{{item.settlement === 'POSTED' || (tab === 'receipts' && (item.state === 'VERIFIED' || item.state === 'VERIFIED_COVERED'))}}" class="ledger-link correction" size="mini" data-id="{{item.id}}" data-type="{{tab}}" data-action="reverse" disabled="{{busy || needsRefresh}}" bindtap="review">{{item.state === 'VERIFIED_COVERED' ? '撤销核实' : '更正账目（冲正）'}}</button>
+          <button wx:if="{{tab === 'lessons'}}" class="ledger-link" size="mini" data-id="{{item.id}}" aria-expanded="{{expandedLessonId == item.id}}" bindtap="toggleLessonDetails">{{expandedLessonId == item.id ? '收起' : '更多'}}</button>
+        </view>
+        <view wx:if="{{tab === 'receipts' || expandedLessonId == item.id}}" class="{{tab === 'lessons' ? 'lesson-details' : ''}}">
+          <view wx:if="{{tab === 'lessons'}}" class="account-meta">记录编号 #{{item.id}}</view>
+          <view wx:if="{{tab === 'lessons' && item.reason}}" class="account-meta">核实依据 · {{item.reason}}</view>
+          <view class="actions">
+            <button wx:if="{{item.state === 'PENDING_VERIFY' || item.state === 'RETURNED' || item.state === 'REVERSED'}}" class="ledger-secondary" size="mini" data-id="{{item.id}}" data-kind="{{tab === 'lessons' ? 'lesson' : 'receipt'}}" disabled="{{busy || needsRefresh}}" bindtap="showEditor">修改记录</button>
+            <button wx:if="{{item.state === 'PENDING_VERIFY' || item.settlement === 'WAITING_BALANCE'}}" class="ledger-link" size="mini" data-id="{{item.id}}" data-type="{{tab}}" data-action="return" disabled="{{busy || needsRefresh}}" bindtap="review">退回修改</button>
+            <button wx:if="{{item.settlement === 'POSTED' || (tab === 'receipts' && (item.state === 'VERIFIED' || item.state === 'VERIFIED_COVERED'))}}" class="ledger-link correction" size="mini" data-id="{{item.id}}" data-type="{{tab}}" data-action="reverse" disabled="{{busy || needsRefresh}}" bindtap="review">{{item.state === 'VERIFIED_COVERED' ? '撤销核实' : '更正账目（冲正）'}}</button>
+          </view>
         </view>
       </view>
       <view wx:elif="{{tab === 'entries'}}">

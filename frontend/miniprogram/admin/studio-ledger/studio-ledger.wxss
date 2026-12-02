@@ -52,3 +52,8 @@
 .batch-time-row picker { flex: 1; min-width: 0; }
 .batch-time-value { background: #f7f4ee; border-radius: 12rpx; padding: 12rpx 14rpx; font-size: 27rpx; }
 .batch-time-row button { margin: 0; flex-shrink: 0; }
+
+.batch-times { margin-bottom: 24rpx; }
+.lesson-more { min-height: 60rpx; }
+.lesson-details { border-top: 2rpx solid var(--line); margin-top: 14rpx; padding-top: 14rpx; }
+.lesson-details .actions:empty { display: none; }

@@ -78,12 +78,12 @@ function definition(kind, data, row, sessions) {
         reason: row.reason, ...dateFields('cancelled', row.cancelled_at) } : { outcome: 'ATTENDED', decision: 'MANUAL' }
     };
     case 'lessonBatch': return {
-      title: '批量补录历史课',
-      hint: '同一会员、课程、教练和结算方式可一起录入。每个时间各生成一条已上课记录，保存后待核实。',
-      fields: [field('courseName', '线下课程名称'), field('coachName', '线下授课教练'), pick('courseType', '课型', types),
-        field('price', '每节单人标准价（元）', 'decimal'), pick('decision', '结算方式', lessonDecisions),
-        { ...field('manualAmount', '每节实际扣费（元）', 'decimal'), when: 'manual' },
-        { ...field('manualAmount', '每节原费用（选填，元）', 'decimal'), when: 'recordedAmount' }, reason]
+      title: '补录历史课',
+      hint: '填写一节或多节已上过的课。保存后可逐节核实。',
+      fields: [pick('decision', '结算方式', lessonDecisions),
+        { ...field('price', '每节确认价（元）', 'decimal', '可改为当时的单人标准价'), when: 'lessonPrice' },
+        { ...field('manualAmount', '每节实际扣费（元）', 'decimal'), when: 'manual' }, reason],
+      form: { courseType: 'GROUP', decision: 'RECORD_ONLY' }
     };
     case 'session': return {
       title: row ? '调整场次' : '新增或关联场次',
@@ -142,8 +142,8 @@ function payload(kind, form, wallet) {
       decision: form.decision, manualAmount: form.decision === 'MANUAL' || recordedDecisions.includes(form.decision) ? form.manualAmount : null,
       reason: form.reason, duplicateConfirmed: Number(form.duplicateConfirmed) === 1 };
     case 'lessonBatch': return { courseName: form.courseName, coachName: form.coachName, courseType: form.courseType,
-      price: form.price, decision: form.decision,
-      manualAmount: form.decision === 'MANUAL' || recordedDecisions.includes(form.decision) ? form.manualAmount : null,
+      price: form.price || (['RULE', 'MANUAL'].includes(form.decision) ? '' : '0'), decision: form.decision,
+      manualAmount: form.decision === 'MANUAL' ? form.manualAmount : null,
       reason: form.reason };
     case 'session': {
       const entered = timing('start');
@@ -167,10 +167,20 @@ function visibleFields(fields, form, duplicate) {
     split: form.mode === 'SPLIT',
     cancelled: cancelledOutcomes.includes(form.outcome),
     manual: form.decision === 'MANUAL',
+    lessonPrice: ['RULE', 'MANUAL'].includes(form.decision),
     recordedAmount: recordedDecisions.includes(form.decision),
     duplicate
   };
   return fields.filter(item => !item.when || show[item.when]);
+}
+
+function batchCourseFields({ courses, coaches }, form) {
+  return [
+    ...(courses.length ? [pick('courseChoice', '课程', [['', '请选择课程'], ...courses.map(item => [item.id, item.name + ' · ' + types.find(([type]) => type === item.type)[1]]), ['manual', '手填历史课程']])] : []),
+    ...(!courses.length || form.courseChoice === 'manual' ? [field('courseName', '课程名称'), pick('courseType', '课型', types)] : []),
+    ...(coaches.length ? [pick('coachChoice', '教练', [['', '请选择教练'], ...coaches.map(item => [item.id, item.name]), ['manual', '手填历史教练']])] : []),
+    ...(!coaches.length || form.coachChoice === 'manual' ? [field('coachName', '授课教练')] : [])
+  ];
 }
 
 function validateOpening(body) {
@@ -190,4 +200,4 @@ function validateOpening(body) {
   }
 }
 
-module.exports = { definition, payload, visibleFields, validateOpening };
+module.exports = { definition, payload, visibleFields, batchCourseFields, validateOpening };
