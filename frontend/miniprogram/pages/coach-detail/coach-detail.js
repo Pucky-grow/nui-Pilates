@@ -10,7 +10,7 @@ Page({
     this.setData({ loading: true, error: '' });
     try {
       const coach = await api.coachDetail(this.id);
-      const specialties = [...new Set((coach.specialties || '').split(/[,，、;；\n]+/).map(text => text.trim()).filter(Boolean))];
+      const specialties = Array.from(new Set((coach.specialties || '').split(/[,，、;；\n]+/).map(text => text.trim()).filter(Boolean)));
       const title = coach.title?.trim();
       const experience = coach.years > 0 ? '从业 ' + coach.years + ' 年' : '';
       this.setData({
