@@ -34,7 +34,6 @@ public class ScheduleService {
     private final BookingService bookingService;
     private final CourseScheduleMapper scheduleMapper;
     private final CourseQueryService courseQueryService;
-    private final BookingPolicy bookingPolicy;
     private final ClassroomMapper classroomMapper;
     private final CourseCoachService courseCoachService;
     private final BookingMapper bookingMapper;
@@ -57,26 +56,6 @@ public class ScheduleService {
         authorize("create");
         forceCoach(request);
         return bookingService.bookNewSchedule(userId, () -> insert(request), remark, command);
-    }
-
-    public void validatePrivateOffer(ScheduleCreateRequest request) {
-        validate(request, null);
-        if (!"PRIVATE".equals(courseQueryService.requireCourse(request.getCourseId()).getType())) {
-            throw BusinessException.of(ResultCode.BAD_REQUEST, "请选择私教课程");
-        }
-        CourseScheduleEntity candidate = new CourseScheduleEntity();
-        org.springframework.beans.BeanUtils.copyProperties(request, candidate);
-        candidate.setStatus("SCHEDULED");
-        candidate.setBookedCount(0);
-        bookingPolicy.requireBookable(candidate);
-    }
-
-    public Long bookPrivateOffer(ScheduleCreateRequest request, Long userId, String remark,
-                                 Function<Supplier<Long>, Long> command) {
-        return bookingService.bookNewMemberSchedule(userId, () -> {
-            validatePrivateOffer(request);
-            return insertSchedule(request, 0);
-        }, remark, command);
     }
 
     private Long insert(ScheduleCreateRequest request) {

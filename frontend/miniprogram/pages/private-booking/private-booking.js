@@ -33,10 +33,6 @@ Page({
   },
   onGoal(e) { this.setData({ goal: GOALS[e.detail.value] }); },
   onPkg(e) { this.setData({ pkgIndex: Number(e.detail.value) }); },
-  requestTime() {
-    const coach = this.data.coaches[this.data.coachIndex];
-    wx.navigateTo({ url: '/pages/private-request/private-request' + (coach ? '?coachId=' + coach.id : '') });
-  },
   loadSchedules(keepError = false) {
     const coach = this.data.coaches[this.data.coachIndex];
     const generation = this.generation = (this.generation || 0) + 1;
