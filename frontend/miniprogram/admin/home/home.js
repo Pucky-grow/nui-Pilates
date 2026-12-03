@@ -7,7 +7,6 @@ const sections = [
     ['schedules', '课程排班', '按日期看场次和预约名单', 'schedule:view']
   ] },
   { title: '待办与对账', items: [
-    ['private-requests', '私教申请', '查看会员偏好的时段并安排私教', 'schedule:create'],
     ['studio-ledger', '账本待办', '核实收退款、历史课和待结算课费'],
     ['ledger-overview', '经营账本', '查看课程消费、净收款和上课人次', 'statistics:view'],
     ['late-fees', '临时取消费', '核对单笔费用，决定收取或免收'],

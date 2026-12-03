@@ -2,36 +2,9 @@
   <view class="member-tabs">
     <button class="member-chip {{tab === 'upcoming' ? 'selected' : ''}}" aria-pressed="{{tab === 'upcoming'}}" data-tab="upcoming" bindtap="selectTab">待上课</button>
     <button class="member-chip {{tab === 'history' ? 'selected' : ''}}" aria-pressed="{{tab === 'history'}}" data-tab="history" bindtap="selectTab">历史预约</button>
-    <button class="member-chip {{tab === 'private' ? 'selected' : ''}}" aria-pressed="{{tab === 'private'}}" data-tab="private" bindtap="selectTab">私教申请</button>
   </view>
 
-  <block wx:if="{{tab === 'private'}}">
-    <view wx:if="{{privateActionError}}" class="member-state">{{privateActionError}}</view>
-    <view wx:if="{{privateError}}" class="member-state">{{privateError}}<button class="member-action secondary" bindtap="retryPrivateRequests">重新加载</button></view>
-    <view wx:if="{{privateLoading && !privateRequests.length}}" class="member-state">正在查看私教申请…</view>
-    <view wx:elif="{{!privateError && !privateRequests.length}}" class="member-card member-state">
-      暂无私教申请
-      <button class="member-action" bindtap="requestPrivateTime">申请私教时段</button>
-    </view>
-    <view wx:for="{{privateRequests}}" wx:key="id" class="member-card">
-      <view class="member-between">
-        <view class="member-heading">{{item.offer.courseName || '私教时段申请'}}</view>
-        <text class="member-pill">{{item.stateLabel}}</text>
-      </view>
-      <view class="member-meta">意向 {{item.requestedCoachName || '不限教练'}} · {{item.preferencesText}}</view>
-      <view wx:if="{{item.offer}}" class="booking-time">{{item.offerTime}}</view>
-      <view wx:if="{{item.offer}}" class="member-meta">{{item.offer.coachName}} · {{item.offer.classroomName}}</view>
-      <view wx:if="{{item.note}}" class="member-meta">{{item.note}}</view>
-      <view wx:if="{{item.canConfirm || item.bookingId || item.state === 'PENDING' || item.state === 'OFFERED'}}" class="booking-actions">
-        <button wx:if="{{item.canConfirm}}" class="member-action" disabled="{{privateAction || privateLoading}}" data-id="{{item.id}}" bindtap="confirmPrivate">确认预约</button>
-        <button wx:if="{{item.bookingId}}" class="member-action secondary" data-id="{{item.bookingId}}" bindtap="goDetail">查看预约</button>
-        <button wx:if="{{item.state === 'PENDING' || item.state === 'OFFERED'}}" class="member-action quiet" disabled="{{privateAction || privateLoading}}" data-id="{{item.id}}" bindtap="withdrawPrivate">撤回申请</button>
-      </view>
-    </view>
-    <button wx:if="{{privateMore}}" class="member-action quiet" disabled="{{privateLoading}}" bindtap="loadMoreRequests">查看更多申请</button>
-    <button wx:if="{{privateRequests.length}}" class="member-action secondary" bindtap="requestPrivateTime">申请私教时段</button>
-  </block>
-  <view wx:elif="{{loading}}" class="member-state">正在查看预约…</view>
+  <view wx:if="{{loading}}" class="member-state">正在查看预约…</view>
   <view wx:elif="{{error}}" class="member-state">{{error}}<button class="member-action secondary" bindtap="load">重新加载</button></view>
   <block wx:elif="{{tab === 'upcoming'}}">
     <view wx:if="{{!nextBooking}}" class="member-card member-state">

@@ -1,6 +1,0 @@
-.page { padding: 24rpx; }
-.request-tabs { display: flex; gap: 12rpx; margin: 14rpx 0; }
-.request-tabs button { flex: 1; min-width: 0; }
-.request-title { display: flex; justify-content: space-between; gap: 12rpx; font-weight: 600; margin-bottom: 10rpx; }
-.request-error { color: #963e35; }
-.offer-end { margin-bottom: 12rpx; }

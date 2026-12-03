@@ -1,5 +1,0 @@
-{
-  "navigationBarTitleText": "私教申请",
-  "enablePullDownRefresh": true,
-  "usingComponents": { "management-form": "../components/management-form/index" }
-}
