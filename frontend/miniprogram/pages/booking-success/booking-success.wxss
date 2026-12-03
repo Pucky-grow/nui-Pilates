@@ -1,0 +1,3 @@
+@import "../../styles/member.wxss";
+.booking-result { display: flex; flex-direction: column; gap: 16rpx; padding: 36rpx 28rpx; }
+.booking-result .member-title { margin-bottom: 12rpx; }

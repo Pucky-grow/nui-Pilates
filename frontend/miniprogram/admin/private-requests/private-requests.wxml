@@ -1,0 +1,30 @@
+<view class="page">
+  <view class="request-tabs">
+    <button class="{{closed ? 'btn-plain' : 'btn-primary'}}" disabled="{{busy}}" data-list="open" bindtap="switchList">处理中</button>
+    <button class="{{closed ? 'btn-primary' : 'btn-plain'}}" disabled="{{busy}}" data-list="closed" bindtap="switchList">已处理</button>
+  </view>
+  <view wx:if="{{error}}" class="card request-error">{{error}}</view>
+  <view wx:if="{{active}}" class="card offer-form">
+    <view class="section-title">给{{active.memberName || '会员'}}安排时段</view>
+    <view>意向 {{active.requestedCoachName || '不限教练'}} · {{active.preferencesText}}</view>
+    <management-form fields="{{fields}}" value="{{form}}" disabled="{{busy}}" bindchange="change" />
+    <view wx:if="{{endsAt}}" class="offer-end">预计 {{endsAt}} 结束</view>
+    <view class="request-tabs">
+      <button class="btn-primary" disabled="{{busy}}" bindtap="submit">发给会员确认</button>
+      <button class="btn-plain" disabled="{{busy}}" bindtap="closeForm">取消</button>
+    </view>
+  </view>
+  <view wx:if="{{!busy && !error && !rows.length}}" class="card">暂无私教申请</view>
+  <view wx:for="{{rows}}" wx:key="id" class="card">
+    <view class="request-title"><text>{{item.memberName || '会员 ' + item.userId}}</text><text>{{item.stateLabel}}</text></view>
+    <view>意向 {{item.requestedCoachName || '不限教练'}} · {{item.preferencesText}}</view>
+    <view wx:if="{{item.goal}}" class="muted">训练目标：{{item.goal}}</view>
+    <view wx:if="{{item.offer}}" class="muted">{{item.offerTime}} · {{item.offer.coachName}} · {{item.offer.classroomName}}</view>
+    <view wx:if="{{item.note}}" class="muted">{{item.note}}</view>
+    <view wx:if="{{!closed && active.id !== item.id}}" class="request-tabs">
+      <button size="mini" disabled="{{busy}}" bindtap="openOffer" data-id="{{item.id}}">{{item.offer ? '调整时段' : '安排时段'}}</button>
+      <button size="mini" disabled="{{busy}}" bindtap="decline" data-id="{{item.id}}">暂不能安排</button>
+    </view>
+  </view>
+  <button wx:if="{{more}}" disabled="{{busy}}" class="btn-plain" bindtap="loadMore">查看更多</button>
+</view>

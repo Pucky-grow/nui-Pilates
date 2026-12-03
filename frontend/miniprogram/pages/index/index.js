@@ -2,36 +2,70 @@ const api = require('../../services/api');
 const http = require('../../utils/request');
 const { bookingGroups, bookingDisplay, scheduleDisplay, typeLabels } = require('../../utils/member-booking');
 const { bannerImageMode } = require('../../utils/banner-image');
+const { localDate } = require('../../utils/util');
 
 Page({
   data: {
     banners: [], hotCourses: [], coaches: [], articles: [], studio: null, slogan: '让身体回到更舒展的状态',
-    nextBooking: null, available: [], planLoading: true, planError: '', contentError: ''
+    nextBooking: null, upcomingCount: 0, available: [], availableTotal: 0, days: [],
+    selectedDate: '', dayCount: 0, expanded: false, planLoading: true, planError: '', contentError: ''
   },
   onShow() {
     if (http.ensureLogin()) return this.load();
   },
   onPullDownRefresh() { return this.load().finally(() => wx.stopPullDownRefresh()); },
-  load() { return Promise.all([this.loadPlans(), this.loadContent()]); },
+  load() { return Promise.all([this.loadPlans(), this.loadAvailability(), this.loadContent()]); },
   async loadPlans() {
     const request = this.planRequest = (this.planRequest || 0) + 1;
-    this.setData({ planLoading: true, planError: '', nextBooking: null, available: [] });
     try {
       const bookings = await api.myBookings();
       if (request !== this.planRequest) return;
-      const next = bookingGroups(bookings).upcoming[0];
-      if (next) {
-        this.setData({ nextBooking: bookingDisplay(next), planLoading: false });
-        return;
-      }
-      const schedules = await api.schedules({ days: 7, onlyAvailable: true });
-      if (request === this.planRequest) {
-        this.setData({ available: schedules.filter(item => item.bookable).slice(0, 3).map(scheduleDisplay), planLoading: false });
-      }
-    } catch (error) {
-      if (request === this.planRequest) this.setData({ planLoading: false, planError: error?.message || '上课安排暂时无法加载' });
+      const upcoming = bookingGroups(bookings).upcoming;
+      this.bookedScheduleIds = new Set(upcoming.map(item => item.scheduleId).filter(Boolean).map(String));
+      this.setData({ nextBooking: upcoming.length ? bookingDisplay(upcoming[0]) : null, upcomingCount: upcoming.length });
+      this.renderAvailability(this.chosenDate);
+    } catch (_) {
+      if (request === this.planRequest) this.setData({ nextBooking: null, upcomingCount: 0 });
     }
   },
+  async loadAvailability() {
+    const request = this.availabilityRequest = (this.availabilityRequest || 0) + 1;
+    this.setData({ planLoading: true, planError: '' });
+    try {
+      const schedules = await api.schedules({ days: 7, onlyAvailable: true });
+      if (request !== this.availabilityRequest) return;
+      this.bookableSchedules = schedules.filter(item => item.bookable);
+      this.renderAvailability(this.chosenDate);
+      this.setData({ planLoading: false });
+    } catch (error) {
+      if (request !== this.availabilityRequest) return;
+      this.bookableSchedules = null;
+      this.setData({ planLoading: false, planError: error?.message || '课表暂时无法加载' });
+    }
+  },
+  renderAvailability(selectedDate, expanded = this.data.expanded) {
+    if (!this.bookableSchedules) return;
+    const byDate = new Map();
+    for (let offset = 0; offset < 7; offset++) byDate.set(localDate(offset), []);
+    this.bookableSchedules.forEach(row => {
+      if (!this.bookedScheduleIds?.has(String(row.id))) byDate.get(row.courseDate)?.push(row);
+    });
+    const days = Array.from(byDate, entry => ({
+      date: entry[0], label: entry[0].slice(5).replace('-', '/'), count: entry[1].length
+    }));
+    const date = byDate.has(selectedDate) ? selectedDate : (days.find(day => day.count) || days[0]).date;
+    const rows = byDate.get(date);
+    this.setData({
+      days, selectedDate: date, expanded, dayCount: rows.length,
+      availableTotal: days.reduce((total, day) => total + day.count, 0),
+      available: (expanded ? rows : rows.slice(0, 2)).map(scheduleDisplay)
+    });
+  },
+  selectDay(e) {
+    this.chosenDate = e.currentTarget.dataset.date;
+    this.renderAvailability(this.chosenDate, false);
+  },
+  toggleAvailability() { this.renderAvailability(this.data.selectedDate, !this.data.expanded); },
   loadContent() {
     const request = this.contentRequest = (this.contentRequest || 0) + 1;
     this.setData({ contentError: '' });
@@ -77,7 +111,14 @@ Page({
     const index = this.data.hotCourses.findIndex(item => String(item.courseId) === String(id) && item.courseCover === image);
     if (index >= 0) this.setData({ [`hotCourses[${index}].courseCover`]: '' });
   },
-  goCourse() { wx.switchTab({ url: '/pages/course/course' }); },
+  goCourse() {
+    if (this.data.selectedDate) getApp().courseTabDate = this.data.selectedDate;
+    wx.switchTab({ url: '/pages/course/course' });
+  },
+  goMyBookings() {
+    getApp().bookingTab = 'upcoming';
+    wx.switchTab({ url: '/pages/booking/booking' });
+  },
   goPrivate() { wx.navigateTo({ url: '/pages/private-booking/private-booking' }); },
   goBooking() {
     const next = this.data.nextBooking;

@@ -10,6 +10,11 @@ Page({
     difficulties: [{ key: '', label: '不限难度' }, { key: 'BEGINNER', label: '入门' }, { key: 'JUNIOR', label: '初级' }, { key: 'INTERMEDIATE', label: '中级' }, { key: 'ADVANCED', label: '进阶' }]
   },
   onShow() {
+    const app = getApp();
+    if (app.courseTabDate) {
+      this.selectedDate = app.courseTabDate;
+      delete app.courseTabDate;
+    }
     const generation = this.generation = (this.generation || 0) + 1;
     this.setData({ loading: true, error: '', schedules: [], days: [] });
     return api.bookingRules().then(rules => {

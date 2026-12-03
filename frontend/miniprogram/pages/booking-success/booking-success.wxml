@@ -1,0 +1,7 @@
+<view class="member-page">
+  <view class="member-card booking-result">
+    <view class="member-title">预约成功</view>
+    <button class="member-action" bindtap="continueBooking">继续约课</button>
+    <button wx:if="{{bookingId}}" class="member-action secondary" bindtap="viewBooking">查看预约</button>
+  </view>
+</view>

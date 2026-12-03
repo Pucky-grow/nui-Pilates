@@ -1,0 +1,20 @@
+CREATE TABLE private_lesson_request (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  requested_coach_id BIGINT NULL,
+  preferences VARCHAR(512) NOT NULL,
+  goal VARCHAR(120) NOT NULL,
+  state VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+  offer_version INT NOT NULL DEFAULT 0,
+  course_id BIGINT NULL,
+  coach_id BIGINT NULL,
+  classroom_id BIGINT NULL,
+  course_date DATE NULL,
+  start_time TIME NULL,
+  end_time TIME NULL,
+  response_note VARCHAR(200) NULL,
+  booking_id BIGINT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_private_request_member (user_id, id),
+  KEY idx_private_request_state (state, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

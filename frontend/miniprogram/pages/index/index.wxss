@@ -15,9 +15,19 @@
 .next-actions, .home-actions { display: flex; gap: 12rpx; margin-top: 16rpx; }
 .next-actions .member-action, .home-actions .member-action { flex: 1; min-width: 0; }
 .next-actions .checkin-action { flex: 1.5; }
-.booking-shortcuts { margin: 0 0 20rpx; }
+.upcoming-summary { padding: 18rpx 24rpx; background: #eff3e9; }
+.upcoming-time { margin-top: 6rpx; color: #354731; font-weight: 600; font-size: 26rpx; }
 .availability { padding: 20rpx 26rpx 24rpx; }
 .availability-note { margin-top: 4rpx; }
+.availability-days { display: flex; gap: 6rpx; margin: 16rpx 0 10rpx; }
+.availability-day {
+  box-sizing: border-box; display: flex; flex: 1; min-width: 0; flex-direction: column;
+  align-items: center; justify-content: center; margin: 0; padding: 9rpx 0;
+  border-radius: 12rpx; background: #f4f2ec; color: #625d52; font-size: 21rpx; line-height: 1.5;
+}
+.availability-day::after { border: 0; }
+.availability-day.selected { background: #40563b; color: #fff; }
+.expand-availability { width: 100%; min-height: 58rpx; padding: 8rpx; font-size: 24rpx; }
 .available-row, .open-row { display: flex; align-items: center; gap: 16rpx; padding: 18rpx 0; }
 .available-row .member-pill { flex-shrink: 0; }
 .row-copy { flex: 1; min-width: 0; overflow-wrap: break-word; }
