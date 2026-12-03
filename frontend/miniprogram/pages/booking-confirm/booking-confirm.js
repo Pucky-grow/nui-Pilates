@@ -40,8 +40,7 @@ Page({
     this.setData({ submitting: true, error: '' });
     return api.createBooking({ scheduleId: Number(this.scheduleId), remark: this.data.remark })
       .then(result => {
-        wx.showToast({ title: '预约成功', icon: 'success' });
-        wx.redirectTo({ url: '/pages/booking-detail/booking-detail?id=' + result.bookingId });
+        wx.redirectTo({ url: '/pages/booking-success/booking-success?id=' + result.bookingId });
       })
       .catch(error => { this.setData({ error: error?.message || '预约失败，请重试' }); return this.load(true); })
       .finally(() => this.setData({ submitting: false }));

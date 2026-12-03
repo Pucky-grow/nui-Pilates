@@ -1,0 +1,29 @@
+<view class="member-page">
+  <view class="member-card">
+    <view class="member-title">申请私教时段</view>
+    <view class="member-meta">选你方便的时间。门店回复后，可在「预约」中确认具体场次。</view>
+    <view wx:if="{{loading}}" class="member-state">正在加载教练…</view>
+    <button wx:elif="{{!coaches.length}}" class="member-action secondary" bindtap="load">重新加载</button>
+    <block wx:else>
+      <view class="member-heading member-section">意向教练</view>
+      <picker range="{{coaches}}" range-key="name" value="{{coachIndex}}" disabled="{{submitting}}" bindchange="onCoach">
+        <view class="request-input">{{coaches[coachIndex].name}} ›</view>
+      </picker>
+      <view class="member-heading member-section">方便的时段</view>
+      <view class="request-choice" wx:for="{{preferences}}" wx:key="index">
+        <picker mode="date" value="{{item.date || earliest}}" start="{{earliest}}" disabled="{{submitting}}" data-index="{{index}}" data-field="date" bindchange="onPreference">
+          <view class="request-input">{{item.date || '选择日期'}}</view>
+        </picker>
+        <picker range="{{periods}}" range-key="label" value="{{item.periodIndex}}" disabled="{{submitting}}" data-index="{{index}}" data-field="periodIndex" bindchange="onPreference">
+          <view class="request-input">{{periods[item.periodIndex].label}} ›</view>
+        </picker>
+        <button wx:if="{{preferences.length > 1}}" class="member-action quiet remove-choice" disabled="{{submitting}}" data-index="{{index}}" bindtap="removePreference">移除</button>
+      </view>
+      <button wx:if="{{preferences.length < 3}}" class="member-action quiet request-add" disabled="{{submitting}}" bindtap="addPreference">添加备选时段</button>
+      <view class="member-heading member-section">训练目标（选填）</view>
+      <textarea class="request-input request-goal" placeholder="例如想练习的动作或希望改善的方面" maxlength="120" disabled="{{submitting}}" value="{{goal}}" bindinput="onGoal" />
+    </block>
+    <view wx:if="{{error}}" class="request-error">{{error}}</view>
+    <button wx:if="{{coaches.length}}" class="member-action request-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">提交申请</button>
+  </view>
+</view>

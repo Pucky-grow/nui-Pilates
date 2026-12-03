@@ -8,10 +8,11 @@ const scheduleForm = require('../utils/schedule-form');
 const memberBooking = require('../utils/member-booking');
 const memberLedger = require('../utils/member-ledger');
 const studioLedger = require('../utils/studio-ledger');
+const privateRequest = require('../utils/private-request');
 function page(file, api, http={login:()=>Promise.resolve()}, wxOverrides={}, vmOverrides={}) {
-  let definition; const navigations=[];
+  let definition; const navigations=[], app = {};
   const wx={showToast(){},redirectTo:x=>navigations.push(x.url),navigateTo:x=>navigations.push(x.url),navigateBack(){},...wxOverrides};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{Page:p=>definition=p,require:name=>name.includes('services/api')||name==='../api'?api:name.includes('request')?http:name.endsWith('/schedule-form')?scheduleForm:name.endsWith('/member-booking')?memberBooking:name.endsWith('/member-ledger')?memberLedger:name.endsWith('/studio-ledger')?studioLedger:util,wx,console,Date,Promise,setTimeout,clearTimeout,...vmOverrides});
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{Page:p=>definition=p,getApp:()=>app,require:name=>name.includes('services/api')||name==='../api'?api:name.endsWith('/private-request')?privateRequest:name.includes('request')?http:name.endsWith('/schedule-form')?scheduleForm:name.endsWith('/member-booking')?memberBooking:name.endsWith('/member-ledger')?memberLedger:name.endsWith('/studio-ledger')?studioLedger:util,wx,console,Date,Promise,setTimeout,clearTimeout,...vmOverrides});
   const instance={data:JSON.parse(JSON.stringify(definition.data)),setData(update){Object.assign(this.data,update);}};
   for(const [key,value] of Object.entries(definition))if(typeof value==='function')instance[key]=value.bind(instance);
   return {instance,navigations};
@@ -231,24 +232,88 @@ test('a failed private-coach change cannot submit the previous coach slot', asyn
   assert.equal(p.data.schedules.length, 0);
   assert.equal(submitted, false);
 });
-test('home uses the real coach id and loads available slots only without an upcoming class', async () => {
+test('home keeps the next booking and all dates available after booking', async () => {
   let hasBooking = true, queries = 0;
+  const tomorrow = util.localDate(1), later = util.localDate(3);
+  const slots = [30, 31, 32, 33, 34].map((id, index) => ({
+    id, courseDate: index < 4 ? tomorrow : later, startTime: '09:00', endTime: '10:00', bookable: true
+  }));
   const api = {
     home: async () => ({ coaches: [{ id: 5, coachId: 47, coachName: '林教练' }] }), studio: async () => null,
-    myBookings: async () => hasBooking ? [{ id: 51, status: 'BOOKED', courseDate: '2099-11-27', startTime: '18:30', endTime: '19:30' }] : [],
-    schedules: async params => { assert.equal(params.onlyAvailable, true); queries++; return [{ id: 30, bookable: true }]; }
+    myBookings: async () => hasBooking ? [{ id: 51, scheduleId: 30, status: 'BOOKED', courseDate: tomorrow, startTime: '09:00', endTime: '10:00' }] : [],
+    schedules: async params => { assert.equal(params.onlyAvailable, true); queries++; return slots; }
   };
   const { instance: p, navigations } = page('pages/index/index.js', api);
   await p.load();
   assert.equal(p.data.nextBooking.id, 51);
-  assert.equal(queries, 0);
+  assert.equal(p.data.upcomingCount, 1);
+  assert.equal(queries, 1);
+  assert.equal(p.data.availableTotal, 4);
+  assert.equal(p.data.selectedDate, tomorrow);
+  assert.equal(p.data.available[0].id, 31);
+  p.toggleAvailability();
+  assert.equal(p.data.available.length, 3);
+  p.selectDay({ currentTarget: { dataset: { date: later } } });
+  assert.equal(p.data.available[0].id, 34);
   p.goCoach({ currentTarget: { dataset: { id: p.data.coaches[0].coachId } } });
   assert.equal(navigations[0], '/pages/coach-detail/coach-detail?id=47');
   hasBooking = false;
   await p.load();
   assert.equal(p.data.nextBooking, null);
-  assert.equal(p.data.available[0].id, 30);
-  assert.equal(queries, 1);
+  assert.equal(p.data.available[0].id, 34);
+  assert.equal(p.data.availableTotal, 5);
+  assert.equal(queries, 2);
+});
+test('booking result can return to the original list or open the confirmed booking', () => {
+  let back = 0;
+  const { instance: p, navigations } = page('pages/booking-success/booking-success.js', {}, undefined,
+    { navigateBack: () => { back++; } }, { getCurrentPages: () => [{}, {}] });
+  p.onLoad({ id: '21', private: '1' });
+  p.continueBooking();
+  assert.equal(back, 1);
+  p.viewBooking();
+  assert.equal(navigations[0], '/pages/booking-detail/booking-detail?id=21');
+  p.onLoad({ id: '21', private: '1', fromRequest: '1' });
+  p.continueBooking();
+  assert.equal(navigations[1], '/pages/private-booking/private-booking');
+});
+test('private application submits distinct preferences and links to its status tab', async () => {
+  const inputs = [], tabs = [], app = {};
+  const api = {
+    coaches: async () => [{ id: 12, name: '测试教练' }],
+    requestPrivateLesson: async input => { inputs.push(input); return { id: 55 }; }
+  };
+  const { instance: p } = page('pages/private-request/private-request.js', api, { ensureLogin: () => true },
+    { switchTab: options => tabs.push(options.url) }, { getApp: () => app });
+  await p.onLoad({ coachId: '12' });
+  p.setData({ preferences: [{ date: util.localDate(1), periodIndex: 1 }, { date: util.localDate(1), periodIndex: 1 }] });
+  await p.submit();
+  assert.equal(inputs.length, 0);
+  p.setData({ preferences: [{ date: util.localDate(1), periodIndex: 1 }, { date: util.localDate(2), periodIndex: 0 }] });
+  await p.submit();
+  assert.equal(inputs[0].coachId, 12);
+  assert.equal(inputs[0].preferences[1].period, 'MORNING');
+  assert.equal(app.bookingTab, 'private');
+  assert.equal(tabs[0], '/pages/booking/booking');
+});
+test('private request confirmation uses the reviewed offer version and shows the booking result', async () => {
+  const offer = {
+    id: 17, version: 3, state: 'OFFERED', canConfirm: true, preferences: [],
+    offer: { courseName: '私教课', coachName: '教练', courseDate: util.localDate(1), startTime: '10:00', endTime: '11:00' }
+  };
+  const confirmations = [];
+  const api = {
+    myPrivateRequests: async () => ({ list: [offer], more: false }),
+    bookingRules: async () => ({ bookingMode: 'FREE' }),
+    confirmPrivateRequest: async (id, version) => { confirmations.push({ id, version }); return { bookingId: 88 }; }
+  };
+  const { instance: p, navigations } = page('pages/booking/booking.js', api, undefined, {
+    showModal: options => { assert.match(options.content, /10:00.*11:00/); options.success({ confirm: true }); }
+  });
+  await p.selectTab({ currentTarget: { dataset: { tab: 'private' } } });
+  await p.confirmPrivate({ currentTarget: { dataset: { id: 17 } } });
+  assert.deepEqual(confirmations, [{ id: 17, version: 3 }]);
+  assert.equal(navigations[0], '/pages/booking-success/booking-success?id=88&private=1&fromRequest=1');
 });
 test('member ledger keeps balances independent and only reloads the selected tab', async () => {
   const requests = [];

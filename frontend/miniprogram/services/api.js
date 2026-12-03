@@ -43,6 +43,10 @@ module.exports = {
   cancelBooking: (id) => http.del('/api/bookings/' + id),
   bookingDetail: (id) => http.get('/api/bookings/' + id),
   myBookings: (status) => http.get('/api/my/bookings', { status }),
+  myPrivateRequests: (page) => http.get('/api/my/private-lesson-requests', { page }),
+  requestPrivateLesson: (data) => http.post('/api/my/private-lesson-requests', data),
+  confirmPrivateRequest: (id, version) => http.post('/api/my/private-lesson-requests/' + id + '/confirm', { version }),
+  withdrawPrivateRequest: (id) => http.post('/api/my/private-lesson-requests/' + id + '/withdraw'),
   checkin: (bookingId, code) => http.post('/api/attendance/check-in', { bookingId: Number(bookingId), code }),
   // 候补
   joinWaitlist: (scheduleId) => http.post('/api/waitlist/' + scheduleId + '/join'),

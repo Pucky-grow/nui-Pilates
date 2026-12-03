@@ -33,12 +33,16 @@ Page({
   },
   onGoal(e) { this.setData({ goal: GOALS[e.detail.value] }); },
   onPkg(e) { this.setData({ pkgIndex: Number(e.detail.value) }); },
+  requestTime() {
+    const coach = this.data.coaches[this.data.coachIndex];
+    wx.navigateTo({ url: '/pages/private-request/private-request' + (coach ? '?coachId=' + coach.id : '') });
+  },
   loadSchedules(keepError = false) {
     const coach = this.data.coaches[this.data.coachIndex];
     const generation = this.generation = (this.generation || 0) + 1;
     this.setData({ loading: true, schedules: [], ...(keepError ? {} : { error: '' }) });
     if (!coach) { this.setData({ loading: false, schedules: [] }); return Promise.resolve(); }
-    return api.coachSchedules(coach.id).then(list => { if (generation === this.generation) this.setData({ schedules: list.filter(s => s.courseType === 'PRIVATE'), loading: false }); })
+    return api.coachSchedules(coach.id).then(list => { if (generation === this.generation) this.setData({ schedules: list.filter(s => s.courseType === 'PRIVATE' && s.bookable), loading: false }); })
       .catch(e => { if (generation === this.generation) this.setData({ loading: false, error: (e && e.message) || '私教时段加载失败，请重试' }); });
   },
   submit(e) {
@@ -52,7 +56,7 @@ Page({
       body.userPackageId = pkg.id;
     }
     this.setData({ submitting: true, error: '' });
-    return api.createBooking(body).then(d => wx.redirectTo({ url: '/pages/booking-detail/booking-detail?id=' + d.bookingId }))
+    return api.createBooking(body).then(d => wx.navigateTo({ url: '/pages/booking-success/booking-success?id=' + d.bookingId + '&private=1' }))
       .catch(e => { this.setData({ error: (e && e.message) || '预约失败，请刷新重试' }); return this.loadSchedules(true); })
       .finally(() => this.setData({ submitting: false }));
   }

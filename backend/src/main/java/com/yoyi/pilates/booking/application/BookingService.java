@@ -94,6 +94,12 @@ public class BookingService {
                 () -> bookLocked(userId, createSchedule.get(), null, remark, true)));
     }
 
+    public Long bookNewMemberSchedule(Long userId, Supplier<Long> createSchedule, String remark,
+                                      Function<Supplier<Long>, Long> command) {
+        return execution.run(null, userId, true, () -> command.apply(
+                () -> bookLocked(userId, createSchedule.get(), null, remark, false)));
+    }
+
     private Long bookLocked(Long userId, Long scheduleId, Long userPackageId, String remark, boolean newStaffSchedule) {
         MemberEntity member = requireActiveMember(userId);
         if (newStaffSchedule && member == null) throw BusinessException.of(ResultCode.NOT_FOUND, "会员档案不存在");

@@ -14,4 +14,8 @@
       <button class="btn-primary slot-btn" disabled="{{!item.bookable || submitting || loading}}" bindtap="submit" data-sid="{{item.id}}">{{submitting ? '提交中…' : '预约'}}</button>
     </view>
   </view>
+  <view class="card private-request-card">
+    <view class="section-title">没有合适的时段？</view>
+    <button class="btn-plain" bindtap="requestTime" disabled="{{submitting || loadingSetup}}">申请私教时段</button>
+  </view>
 </view>

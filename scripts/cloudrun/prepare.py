@@ -52,6 +52,7 @@ def prepare(artifact, output_root):
         'private-configuration/cos-runtime-policy.draft.json': template / 'cos-runtime-policy.draft.json',
         'database/grant-test-runtime.draft.sql': template / 'grant-test-runtime.draft.sql',
         'database/grant-studio-ledger.draft.sql': template / 'grant-studio-ledger.draft.sql',
+        'database/grant-private-lesson-request.draft.sql': template / 'grant-private-lesson-request.draft.sql',
         'CLOUDRUN-TEST-DEPLOYMENT.md': ROOT / 'docs/CLOUDRUN-TEST-DEPLOYMENT.md',
         'tools/account_draft.py': ROOT / 'scripts/cloudrun/account_draft.py',
         'tools/database.py': ROOT / 'scripts/cloudrun/database.py',
@@ -59,7 +60,7 @@ def prepare(artifact, output_root):
         'README.md': ROOT / 'docs/WECHAT-CLOUDRUN-PREPARATION.md',
         'WECHAT-CLOUDRUN-AMD64-COS.md': ROOT / 'docs/WECHAT-CLOUDRUN-AMD64-COS.md',
     }
-    for name in ['V001__structure.sql', 'V002__base.sql', 'V003__delivery.sql', 'V004__studio_ledger.sql']:
+    for name in ['V001__structure.sql', 'V002__base.sql', 'V003__delivery.sql', 'V004__studio_ledger.sql', 'V005__private_lesson_request.sql']:
         original = ROOT / 'database/production' / name
         if digest(original) != source_manifest['sourceHashes']['database/production/' + name]:
             raise ValueError('reviewed migration checksum mismatch')
@@ -95,7 +96,7 @@ def prepare(artifact, output_root):
         'reviewedLocalImage': source_manifest.get('images', {}).get('server') if source_manifest.get('targetPlatform') == 'linux/amd64' else None,
         'cloudStatus': 'NOT_DEPLOYED', 'cloudMySQL': 'VERIFY_EXISTING_TARGET_SEPARATELY',
         'redis': 'PURCHASED_TLS_ENABLED_PENDING_CLOUD_APPLICATION_CONNECTION',
-        'businessRuntimeRequires': ['MySQL 8 + V001–V003; V004 before enabling studio ledger', 'authenticated Redis',
+        'businessRuntimeRequires': ['MySQL 8 + V001–V005', 'authenticated Redis',
                                     'private persistent object storage', 'protected runtime configuration'],
         'files': hashes,
     }
