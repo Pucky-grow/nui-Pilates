@@ -1,4 +1,7 @@
-.center { text-align: center; padding-top: 160rpx; }
-.tip { color: var(--text-light); margin-bottom: 60rpx; }
-.scan-btn { width: 480rpx; margin: 20rpx auto; }
-.checked { font-size: 60rpx; color: var(--sage-deep); font-weight: 700; }
+@import "../../styles/member.wxss";
+.checkin-page { padding-top: 52rpx; }
+.checkin-card { padding: 36rpx 28rpx; text-align: center; }
+.checkin-card .member-meta, .scan-error { margin-top: 14rpx; }
+.checkin-card button { width: 100%; min-height: 88rpx; margin-top: 26rpx; }
+.sign-mark { margin: 0 auto 16rpx; width: 82rpx; line-height: 82rpx; border-radius: 50%; font-size: 44rpx; background: #eaf0e5; color: #40563b; }
+.scan-error { color: #76492d; }

@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -133,9 +134,26 @@ class StudioLedgerHttpTest extends BookingFixture {
         assertFalse(history.get(0).has("reason"));
         assertEquals(0, ok("GET", "/api/my/lesson-history?before=" + lesson, memberToken, null, null).size());
         assertEquals(21_600, ok("GET", "/api/my/wallet", memberToken, null, null).path("balance_fen").asLong());
+        var entries = ok("GET", "/api/my/wallet/entries", memberToken, null, null);
+        var courseEntry = entries.get(0);
+        assertEquals("COURSE", courseEntry.path("kind").asText());
+        assertEquals("历史私教", courseEntry.path("course_name").asText());
+        assertEquals(java.time.LocalDateTime.parse(history.get(0).path("start_at").asText()),
+                java.time.LocalDateTime.parse(courseEntry.path("course_start_at").asText()));
+        assertFalse(courseEntry.has("reason"));
+        assertFalse(courseEntry.has("source_id"));
+        var olderEntries = ok("GET", "/api/my/wallet/entries?before=" + courseEntry.path("id").asLong(),
+                memberToken, null, null);
+        assertEquals("TOPUP", olderEntries.get(0).path("kind").asText());
+        assertTrue(olderEntries.get(0).path("course_name").isNull() || olderEntries.get(0).path("course_name").isMissingNode());
         members.ensureMember(userId);
         assertEquals(0, ok("GET", "/api/my/lesson-history?memberId=" + memberId, memberToken(userId), null, null).size());
+        assertEquals(0, ok("GET", "/api/my/wallet/entries?memberId=" + memberId, memberToken(userId), null, null).size());
         post(path + "/lessons/" + lesson + "/reverse", admin, Map.of("reason", "核对后冲正"));
+        var reversal = ok("GET", "/api/my/wallet/entries", memberToken, null, null).get(0);
+        assertEquals("REVERSAL", reversal.path("kind").asText());
+        assertEquals("历史私教", reversal.path("course_name").asText());
+        assertEquals(courseEntry.path("course_start_at"), reversal.path("course_start_at"));
         assertEquals(30_000, balance(admin, path));
         assertEquals("REVERSED", ok("GET", "/api/my/lesson-history", memberToken, null, null).get(0).path("settlement").asText());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM booking", Integer.class));
@@ -364,8 +382,113 @@ class StudioLedgerHttpTest extends BookingFixture {
         } finally { pool.shutdownNow(); }
         assertEquals(19_600, balance(admin, path));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM studio_wallet_entry WHERE kind='CANCELLATION'", Integer.class));
+        var feeEntry = ok("GET", "/api/my/wallet/entries", memberToken(uid), null, null).get(0);
+        assertEquals("CANCELLATION", feeEntry.path("kind").asText());
+        assertEquals("测试课", feeEntry.path("course_name").asText());
+        assertFalse(feeEntry.path("course_start_at").asText().isBlank());
         post(ROOT + "/late-fee-grants/" + staff.id(), admin, Map.of("enabled", false));
         assertEquals(40300, call("POST", fee, staff.token(), charge, UUID.randomUUID().toString()).path("code").asInt());
+    }
+
+    @Test
+    void verifiedHistoricalCourseUpdatesConsumptionAndReverseRemovesIt() throws Exception {
+        var admin = actor("ADMIN");
+        String member = ROOT + "/members/" + create(admin, "SHARED").path("id").asLong();
+        String overview = "/api/admin/statistics/studio-ledger";
+        var classAt = StudioTime.today().minusMonths(2).atTime(14, 0);
+
+        long receipt = post(member + "/receipts", admin, Map.of("kind", "TOPUP", "amount", "1000",
+                "channel", "现金", "businessAt", classAt.minusDays(1), "reason", "补录收款"));
+        post(member + "/receipts/" + receipt + "/verify", admin, Map.of("version", 1, "reason", "核对收款"));
+        long session = post(ROOT + "/sessions", admin, Map.of("courseName", "历史小班", "coachName", "测试教练",
+                "courseType", "GROUP", "startAt", classAt, "endAt", classAt.plusHours(1), "price", "120"));
+        long lesson = post(member + "/lessons", admin,
+                Map.of("sessionId", session, "outcome", "ATTENDED", "decision", "RULE", "reason", "补录课程"));
+        String lessonPath = member + "/lessons/" + lesson;
+        assertEquals(0, ok("GET", overview, admin.token(), null, null).at("/courseConsumption/total").asInt());
+
+        var quote = ok("GET", lessonPath + "/quote", admin.token(), null, null);
+        post(lessonPath + "/verify", admin, Map.of("quote", quote.path("token").asText(), "reason", "核对后扣费"));
+        var afterCharge = ok("GET", overview, admin.token(), null, null);
+        assertEquals(120, afterCharge.at("/courseConsumption/total").asInt());
+        assertEquals(0, afterCharge.at("/courseConsumption/month").asInt());
+        assertEquals(1000, afterCharge.at("/netReceipts/total").asInt());
+        assertEquals(1, afterCharge.at("/attended/total").asInt());
+        assertEquals(88_000, balance(admin, member));
+
+        post(lessonPath + "/reverse", admin, Map.of("reason", "更正历史课费"));
+        var afterReverse = ok("GET", overview, admin.token(), null, null);
+        assertEquals(0, afterReverse.at("/courseConsumption/total").asInt());
+        assertEquals(1000, afterReverse.at("/netReceipts/total").asInt());
+        assertEquals(100_000, balance(admin, member));
+    }
+
+    @Test
+    void historicalBatchIsIdempotentAndRollsBackIfAnyLessonAlreadyExists() throws Exception {
+        var admin = actor("ADMIN");
+        var staff = actor("STAFF");
+        long memberId = create(admin, "SHARED").path("id").asLong();
+        String member = ROOT + "/members/" + memberId;
+        String endpoint = member + "/lessons/batch";
+        var first = StudioTime.today().minusDays(12).atTime(9, 0);
+        var second = first.plusDays(2).plusHours(1);
+        var input = new LinkedHashMap<String, Object>(Map.of(
+                "courseName", "历史私教", "coachName", "测试教练", "courseType", "PRIVATE", "price", "160",
+                "decision", "MANUAL", "manualAmount", "120", "reason", "会员旧账", "starts", List.of(first, second)));
+        String key = UUID.randomUUID().toString();
+
+        assertEquals(40300, call("POST", endpoint, staff.token(), input, key).path("code").asInt());
+        assertEquals(2, ok("POST", endpoint, admin.token(), input, key).asInt());
+        assertEquals(2, ok("POST", endpoint, admin.token(), input, key).asInt());
+        assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size());
+        var saved = ok("GET", member + "/lessons", admin.token(), null, null);
+        assertEquals(2, saved.size());
+        for (var row : saved) {
+            assertEquals("ATTENDED", row.path("outcome").asText());
+            assertEquals("PENDING_VERIFY", row.path("state").asText());
+            assertEquals("UNPOSTED", row.path("settlement").asText());
+            assertEquals(12000, row.path("manual_fen").asLong());
+        }
+        assertEquals(0, balance(admin, member));
+        assertTrue(store.list("SELECT id FROM studio_wallet_entry WHERE member_id=?", memberId).isEmpty());
+
+        var third = second.plusDays(1);
+        input.put("starts", List.of(third, first));
+        var rejected = call("POST", endpoint, admin.token(), input, UUID.randomUUID().toString());
+        assertEquals(40900, rejected.path("code").asInt());
+        assertTrue(rejected.path("message").asText().contains(first.toLocalDate().toString()));
+        assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size(), "no orphan session from failed batch");
+        assertEquals(2, ok("GET", member + "/lessons", admin.token(), null, null).size());
+
+        input.put("starts", List.of(third, StudioTime.now().plusDays(1)));
+        assertEquals(40000, call("POST", endpoint, admin.token(), input, UUID.randomUUID().toString()).path("code").asInt());
+        input.put("starts", List.of(third, third));
+        assertEquals(40000, call("POST", endpoint, admin.token(), input, UUID.randomUUID().toString()).path("code").asInt());
+        assertEquals(2, store.list("SELECT id FROM studio_lesson_session").size());
+    }
+
+    @Test
+    void adminHistoryUsesClassTimeAndIdAsThePaginationCursor() throws Exception {
+        var admin = actor("ADMIN");
+        String member = ROOT + "/members/" + create(admin, "SHARED").path("id").asLong();
+        var oldest = StudioTime.today().minusDays(60).atTime(10, 0);
+        var later = java.util.stream.IntStream.range(0, 30).mapToObj(i -> oldest.plusDays(29 - i)).toList();
+        var batch = new LinkedHashMap<String, Object>(Map.of("courseName", "历史私教", "coachName", "教练甲",
+                "courseType", "PRIVATE", "price", "0", "decision", "RECORD_ONLY", "reason", "旧账", "starts", later));
+        String route = member + "/lessons";
+        assertEquals(30, post(route + "/batch", admin, batch));
+        batch.put("coachName", "教练乙");
+        batch.put("starts", List.of(oldest.minusDays(1), oldest));
+        assertEquals(2, post(route + "/batch", admin, batch));
+        var page = ok("GET", route, admin.token(), null, null);
+        assertEquals(30, page.size());
+        assertTrue(page.get(0).path("start_at").asText().startsWith(oldest.plusDays(29).toLocalDate().toString()));
+        assertEquals("教练乙", page.get(29).path("coach_name").asText());
+
+        var next = ok("GET", route + "?before=" + page.get(29).path("id").asLong(), admin.token(), null, null);
+        assertEquals(2, next.size());
+        assertEquals("教练甲", next.get(0).path("coach_name").asText());
+        assertTrue(next.get(0).path("start_at").asText().startsWith(oldest.toLocalDate().toString()));
     }
 
     private JsonNode create(Actor admin, String mode) throws Exception {

@@ -144,6 +144,8 @@ def serve():
             sql('USE `'+db+'`;'+(ROOT/'database/production/V004__studio_ledger.sql').read_text())
         elif count != len(ledger_tables) or nullable != 'YES':
             raise RuntimeError('Incomplete local studio ledger extension; inspect schema before starting')
+        if sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='"+db+"' AND table_name='private_lesson_request'") == '0':
+            sql('USE `'+db+'`;'+(ROOT/'database/production/V005__private_lesson_request.sql').read_text())
         redis_port=port(); redis_config=STATE/'redis.conf'
         redis_config.write_text('bind 127.0.0.1\nport '+str(redis_port)+'\nrequirepass '+credentials['redis']+'\nsave ""\nappendonly no\ndir "'+str(STATE)+'"\n'); redis_config.chmod(0o600)
         redis=spawn([REDIS/'redis-server',redis_config], 'redis.log')

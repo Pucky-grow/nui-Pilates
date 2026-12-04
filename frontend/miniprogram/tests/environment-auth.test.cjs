@@ -130,16 +130,46 @@ test('login page presents a fixed failure for business 50000 and permits retry w
  const retry=page.wechatLogin();assert.equal(h.calls.length,2);pending.success({data:{code:50000}});await retry;assert.equal(page.data.wechatLoggingIn,false);
 });
 
+test('staff input keeps native text and account confirmation focuses the password without logging in', () => {
+ const h = harness();
+ const page = loginPage(h);
+ const updates = [];
+ page.setData = patch => { updates.push(patch); Object.assign(page.data, patch); };
+ const input = value => ({ detail: { value } });
+ page.onUsername(input('coach'));
+ page.onPassword(input('draft'));
+ assert.equal(updates.length, 0, 'typing must not write back to the native input');
+ page.confirmUsername(input('coach'));
+ assert.equal(page.data.staffPasswordFocus, true);
+ assert.equal(h.calls.length, 0);
+ page.clearStaffPasswordFocus();
+ assert.equal(page.data.staffPasswordFocus, false);
+});
+
+test('staff form submit uses native values and password confirmation uses the last input', () => {
+ const h = harness(), pending = [];
+ h.setHandler(request => pending.push(request));
+ const page = loginPage(h);
+ page.onUsername({ detail: { value: 'coach' } });
+ page.confirmPassword({ detail: { value: 'typed-password' } });
+ assert.deepEqual(JSON.parse(JSON.stringify(pending[0].data)), { username: 'coach', password: 'typed-password' });
+ page.accountLogin({ detail: { value: { username: 'form-account', password: 'form-password' } } });
+ assert.equal(pending.length, 1);
+ pending[0].complete();
+ page.accountLogin({ detail: { value: { username: 'form-account', password: 'form-password' } } });
+ assert.deepEqual(JSON.parse(JSON.stringify(pending[1].data)), { username: 'form-account', password: 'form-password' });
+});
+
 test('staff login cancels an in-flight member login and accepts only its own session',async()=>{
- const h=harness(),pending=[];h.setHandler(o=>pending.push(o));const page=loginPage(h);page.data.username='synthetic-admin';page.data.password='synthetic-password';
+ const h=harness(),pending=[];h.setHandler(o=>pending.push(o));const page=loginPage(h);page.onUsername({detail:{value:'synthetic-admin'}});page.onPassword({detail:{value:'synthetic-password'}});
  const member=page.wechatLogin();page.accountLogin();assert.equal(pending.length,2);
  pending[0].success({data:{code:0,data:{token:'old-member',roles:['MEMBER']}}});await member;
  pending[1].success({data:{code:0,data:{token:'new-admin',roles:['ADMIN'],permissions:[]}}});pending[1].complete();
- assert.equal(h.storage.has('token'),false);assert.equal(h.storage.get('adminToken'),'new-admin');assert.equal(page.data.loggingIn,false);assert.equal(page.data.password,'');assert.equal(h.toasts.length,0);
+ assert.equal(h.storage.has('token'),false);assert.equal(h.storage.get('adminToken'),'new-admin');assert.equal(page.data.loggingIn,false);assert.equal(page.staffPassword,'');assert.equal(page.data.staffPasswordRevision,1);assert.equal(h.toasts.length,0);
 });
 
 test('staff response from an older authentication generation cannot install credentials',()=>{
- const h=harness();let pending;h.setHandler(o=>pending=o);const page=loginPage(h);page.data.username='synthetic-admin';page.data.password='synthetic-password';page.accountLogin();h.http.clearAuth();
+ const h=harness();let pending;h.setHandler(o=>pending=o);const page=loginPage(h);page.onUsername({detail:{value:'synthetic-admin'}});page.onPassword({detail:{value:'synthetic-password'}});page.accountLogin();h.http.clearAuth();
  pending.success({data:{code:0,data:{token:'old-admin',roles:['ADMIN']}}});pending.complete();assert.equal(h.storage.has('adminToken'),false);assert.equal(page.data.loggingIn,false);
 });
 

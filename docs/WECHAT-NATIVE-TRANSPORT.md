@@ -20,10 +20,10 @@ GET/HEAD 的非空文字、数字和布尔值参数编码进路径查询串，�
 
 已增加原生小图片上传候选：读取用户选中的本地图片，按 PNG/JPEG/GIF 魔数选择固定的安全文件名，组装 multipart ArrayBuffer，经 `callContainer` 提交到既有 **`/api/upload`**。服务端的 `FileController` 接收 `file` / `purpose` / `ownerId`，继续由 `FileService` 验证身份、用途、对象归属、图片解码和大小；没有增加后端授权、修改 COS 策略或向客户端提供 CAM 密钥。
 
-客户端只接受已有三种用途 `AVATAR`、`BODY_RECORD`、`PUBLIC_ASSET` 和受限正整数会员编号，其他字段拒绝。预检文件大小后读取二进制，单文件上限 **500KiB**，完整 multipart 上限 **512KiB**。超限、空文件、非图片、无文件系统能力、文件读取失败或读取过程中切换环境，均明确失败，不降级公网 HTTP，不记录本地路径。不自动重试上传，避免意外重复写入。
+客户端只接受已有三种用途 `AVATAR`、`BODY_RECORD`、`PUBLIC_ASSET` 和受限正整数会员编号，其他字段拒绝。预检文件大小后读取二进制，单文件上限 **90 KiB**，完整 multipart 上限 **95 KiB**。开发者工具实测 90 KiB 文件体能到达后端鉴权入口，105 KiB 文件体触发云托管 `-606001`。超限、空文件、非图片、无文件系统能力、文件读取失败或读取过程中切换环境，均明确失败，不降级公网 HTTP，不记录本地路径。不自动重试上传，避免意外重复写入。
 
-微信官方 [Cloud 类型定义](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.cloud.d.ts) 的 `CallContainerParam` 注明 `data` 可为 ArrayBuffer，并可传请求头；[API 类型定义](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.api.d.ts) 说明 `FileSystemManager.readFile` 不指定编码时读取 ArrayBuffer，支持指定读取长度，`stat` 返回文件大小。**这些定义并不能证明微信实际链路已正确转发 multipart。** 本轮仅验证客户端编码通过标准 multipart 解析器还原，尚未进行微信云端或真机上传，不得标记为真实上传通过。
+微信官方 [Cloud 类型定义](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.cloud.d.ts) 的 `CallContainerParam` 注明 `data` 可为 ArrayBuffer，并可传请求头。[API 类型定义](https://github.com/wechat-miniprogram/api-typings/blob/master/types/wx/lib.wx.api.d.ts) 说明 `FileSystemManager.readFile` 不指定编码时读取 ArrayBuffer，支持指定读取长度，`stat` 返回文件大小。标准 multipart 解析器可还原客户端编码。模拟器中的合成图片压缩后获得了云端应用鉴权响应。
 
-超出 500KiB 的门店/课程图片需要先压缩后重新选择。后续须以少量合成图片验证原生链路实际请求体、服务端用途鉴权、COS 入库记录和预览；若平台实际限制更低，应进一步下调客户端限制。既有图片的手机展示、私有预览地址及下载域名也尚未验收，不能因为上传改走原生链路就宣称所有图片访问免域名配置。
+管理端选图后自动压缩超过 90 KiB 的图片，仍超限时提示换图。管理员鉴权后的 COS 入库与真机预览仍需实测。既有图片的手机展示、私有预览地址及下载域名另行验收。
 
 本轮 Node 测试验证请求编码、会话隔离、无静默降级、未配置拒绝、二进制 multipart 还原和图片边界等客户端契约；不等于真实微信登录、手机预约签到或正式上架已通过。

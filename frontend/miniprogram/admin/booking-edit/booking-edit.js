@@ -1,6 +1,6 @@
 const u = require("../common");
 const display = require("../../utils/studio-ledger");
-Page({ data: { userId: "", bookingId: "", scheduleId: "", keyword: "", members: [], memberName: "", list: [], hasBookable: false, date: u.date(), reason: "", remark: "", busy: false, error: "", canManage: false, canArrange: false, fixedMember: false, ledgerBooking: false }, onLoad(q) {
+Page({ data: { userId: "", bookingId: "", scheduleId: "", keyword: "", members: [], memberName: "", memberId: "", historyDate: false, today: "", ledgerEnabled: false, list: [], hasBookable: false, date: u.date(), reason: "", remark: "", busy: false, error: "", canManage: false, canArrange: false, fixedMember: false, ledgerBooking: false }, onLoad(q) {
   this.ledgerMemberId = q.ledgerMemberId;
   this.sendLedger = display.commands(u.api);
   this.initialSchedule = q.scheduleId || "";
@@ -32,14 +32,23 @@ Page({ data: { userId: "", bookingId: "", scheduleId: "", keyword: "", members: 
       this.setData({ date: row.booking.courseDate, userId: row.userId || this.data.userId });
       this.initialBooking = "";
     }
-    const list = await u.api.get("/api/course-schedules", { date: this.data.date, days: 1 });
-    const patch = { list, hasBookable: list.some(row => row.bookable) };
+    const today = u.date();
+    const historyDate = !this.data.bookingId && this.data.date < today;
+    const list = historyDate ? [] : await u.api.get("/api/course-schedules", { date: this.data.date, days: 1 });
+    const patch = { list, today, historyDate, hasBookable: list.some(row => row.bookable) };
+    if (!this.data.bookingId && !this.ledgerMemberId && this.ledgerEnabled !== true) {
+      const capabilities = await u.api.get('/api/capabilities', undefined, { quiet: true }).catch(() => null);
+      this.ledgerEnabled = capabilities?.studioLedger === true;
+    }
+    patch.ledgerEnabled = Boolean(this.ledgerMemberId || this.ledgerEnabled);
     if (this.ledgerMemberId) {
       const { member } = await u.api.get("/api/admin/studio-ledger/members/" + this.ledgerMemberId);
+      patch.memberId = this.ledgerMemberId;
       patch.userId = member.user_id;
       patch.memberName = member.nickname || member.member_no;
     } else if (this.data.userId) {
       const m = await u.api.get("/admin/members/" + this.data.userId);
+      patch.memberId = m.member.id || "";
       patch.memberName = m.user.nickname || m.member.memberNo;
     }
     this.setData(patch);
@@ -55,19 +64,25 @@ Page({ data: { userId: "", bookingId: "", scheduleId: "", keyword: "", members: 
 }, pickMember(e) {
   if (this.data.fixedMember || this.data.busy) return;
   const x = this.data.members.find((m) => String(m.member.userId) === String(e.currentTarget.dataset.id));
-  if (x) this.setData({ userId: x.member.userId, memberName: x.nickname || x.member.memberNo, members: [] });
+  if (x) this.setData({ userId: x.member.userId, memberId: x.member.id || "", memberName: x.nickname || x.member.memberNo, members: [] });
 }, date(e) {
-  this.setData({ date: e.detail.value, scheduleId: "", list: [], hasBookable: false });
-  this.load();
+  this.setData({ date: e.detail.value, historyDate: !this.data.bookingId && e.detail.value < u.date(), scheduleId: "", list: [], hasBookable: false });
+  return this.load();
 }, pick(e) {
   const selected = this.data.list.find(row => String(row.id) === String(e.currentTarget.dataset.id));
   if (selected?.bookable && !this.data.busy) this.setData({ scheduleId: selected.id });
 }, arrange() {
   if (!this.data.canArrange || !this.data.userId || this.data.busy) return;
+  if (this.data.date < u.date()) return this.recordLesson();
   const query = "?date=" + this.data.date + "&bookUserId=" + this.data.userId
     + (this.ledgerMemberId ? "&ledgerMemberId=" + this.ledgerMemberId : "");
   this.reloadAfterArrange = true;
   wx.navigateTo({ url: "/admin/schedule-edit/schedule-edit" + query, fail: () => { this.reloadAfterArrange = false; } });
+}, recordLesson() {
+  const { bookingId, busy, date, ledgerEnabled, memberId } = this.data;
+  if (!u.isAdmin() || bookingId || busy || date > u.date() || !ledgerEnabled || !memberId) return;
+  wx.navigateTo({ url: "/admin/studio-ledger/studio-ledger?id=" + encodeURIComponent(memberId)
+    + "&lessonDate=" + encodeURIComponent(date) });
 }, submit() {
   if (!u.isAdmin()) return;
   return u.run(this, async () => {

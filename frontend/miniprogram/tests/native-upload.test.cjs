@@ -38,7 +38,7 @@ test('native image upload emits a parser-valid multipart body with exact binary 
   assert.equal(call.path, '/api/upload'); assert.equal(call.method, 'POST');
   assert.equal(call.header.Authorization, 'Bearer synthetic-session'); assert.equal(call.header['X-WX-OPENID'], undefined);
   assert.equal(call.header['X-WX-SERVICE'], 'isolated-service'); assert.equal(call.followRedirect, false);
-  assert.ok(call.data.byteLength <= 512 * 1024);
+  assert.ok(call.data.byteLength <= 95 * 1024);
   const body = Buffer.from(call.data);
   assert.equal(body.includes('wxfile://'), false);
   const form = await new Response(body, { headers: { 'Content-Type': call.header['Content-Type'] } }).formData();
@@ -72,17 +72,17 @@ test('missing authorization and invalid form fields stop before filesystem reads
 });
 
 test('empty and oversized metadata is rejected before reading the file', () => {
-  for (const size of [0, 500 * 1024 + 1, NaN, -1, 0.5]) {
+  for (const size of [0, 90 * 1024 + 1, 105 * 1024, NaN, -1, 0.5]) {
     const h = harness({ size }), result = h.start();
     assert.ok(result.failure); assert.equal(h.reads.length, 0); assert.equal(h.calls.length, 0);
     assert.equal(result.completed, 1);
   }
 });
 
-test('500KiB image payload stays within the independent 512KiB multipart ceiling', () => {
-  const input = Buffer.alloc(500 * 1024); PNG.copy(input);
+test('a maximum-size cloud image leaves room for the multipart envelope', () => {
+  const input = Buffer.alloc(90 * 1024); PNG.copy(input);
   const h = harness({ input }); h.start({ formData: { purpose: 'PUBLIC_ASSET' } });
-  assert.equal(h.calls.length, 1); assert.ok(h.calls[0].data.byteLength <= 512 * 1024);
+  assert.equal(h.calls.length, 1); assert.ok(h.calls[0].data.byteLength <= 95 * 1024);
 });
 
 test('unrecognized file, changed size and nonbinary read result never reach the network', () => {

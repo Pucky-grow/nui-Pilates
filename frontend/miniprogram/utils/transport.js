@@ -1,8 +1,9 @@
 // HTTP 与微信云托管共用传输层；身份和业务错误仍由各端封装处理。
 let initializedCloud = null;
 let initializedEnvironment = '';
-const MAX_NATIVE_FILE_BYTES = 500 * 1024;
-const MAX_NATIVE_BODY_BYTES = 512 * 1024;
+// callContainer rejects large request packets. Leave room for multipart fields and gateway headers.
+const MAX_NATIVE_FILE_BYTES = 90 * 1024;
+const MAX_NATIVE_BODY_BYTES = 95 * 1024;
 let uploadSequence = 0;
 
 function settings() {
@@ -143,7 +144,7 @@ function multipart(bytes, fields) {
   prefix += '--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="upload.' + type.extension + '"\r\nContent-Type: ' + type.type + '\r\n\r\n';
   const head = ascii(prefix), tail = ascii('\r\n--' + boundary + '--\r\n');
   const length = head.length + bytes.length + tail.length;
-  if (length > MAX_NATIVE_BODY_BYTES) throw { message: '图片过大，请压缩至500KB以内' };
+  if (length > MAX_NATIVE_BODY_BYTES) throw { message: '图片请求过大，请选择较小的图片' };
   const data = new Uint8Array(length);
   data.set(head); data.set(bytes, head.length); data.set(tail, head.length + bytes.length);
   return { data: data.buffer, contentType: 'multipart/form-data; boundary=' + boundary };
@@ -188,8 +189,10 @@ function nativeUpload(options, config) {
         if (finished) return;
         if (!sameContext()) { rejectOnce(stale()); return; }
         const size = info && info.stats && info.stats.size;
-        if (!Number.isSafeInteger(size) || size < 1 || size > MAX_NATIVE_FILE_BYTES) {
-          rejectOnce({ message: '图片不能为空，请压缩至500KB以内' }); return;
+        if (!Number.isSafeInteger(size) || size < 0) { readFailure(); return; }
+        if (size === 0) { rejectOnce({ message: '选中的图片为空，请重新选择' }); return; }
+        if (size > MAX_NATIVE_FILE_BYTES) {
+          rejectOnce({ message: '图片超过云托管上传上限，请选择较小的图片' }); return;
         }
         try {
           fs.readFile({
@@ -244,4 +247,4 @@ function upload(options) {
   return wx.uploadFile({ ...rest, url: config.baseUrl + path });
 }
 
-module.exports = { settings, request, upload };
+module.exports = { settings, request, upload, MAX_NATIVE_FILE_BYTES };

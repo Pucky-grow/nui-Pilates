@@ -57,16 +57,16 @@ function request(method, path, data, requestKey, { quiet = false } = {}) {
     });
   });
 }
-function upload(path, filePath, formData = {}) {
+function upload(path, filePath, formData = {}, { quiet = false } = {}) {
   return new Promise((resolve, reject) => {
     let url;
     try {
       url = endpoint(path);
     } catch (err) {
-      reject(failure(err));
+      reject(failure(err, quiet));
       return;
     }
-    begin();
+    if (!quiet) begin();
     transport.upload({
       path: url,
       filePath,
@@ -80,13 +80,19 @@ function upload(path, filePath, formData = {}) {
         } catch (_) {
           body = { message: "上传服务响应异常" };
         }
-        if (body.code === 0) resolve(body.data.previewUrl || body.data.url);
-        else reject(failure(body));
+        const imageUrl = body?.data?.previewUrl || body?.data?.url;
+        if (body?.code === 0 && res.statusCode >= 200 && res.statusCode < 300 && imageUrl) resolve(imageUrl);
+        else reject(failure(body?.code ? body : { message: "上传服务响应异常" }, quiet));
       },
       fail(err) {
-        reject(failure(network(err)));
+        const networkError = network(err);
+        if (getApp().globalData.transport === 'cloudrun'
+            && [err?.errCode, err?.code, networkError.errMsg].some(value => /(?:^|\D)-606001(?:\D|$)/.test(String(value)))) {
+          networkError.message = '图片请求超过云托管上限（-606001），请换一张较小的图片';
+        }
+        reject(failure(networkError, quiet));
       },
-      complete: end
+      complete: () => { if (!quiet) end(); }
     });
   });
 }

@@ -37,8 +37,9 @@ import java.util.regex.Pattern;
 public final class MySqlConnectionProbe {
     static final String DATABASE = "uni_pilates_test";
     static final String DEFAULT_FULL_VERSION = "8.0.30-cynos-3.1.19.002";
-    static final List<String> MIGRATIONS = List.of("V001__structure.sql", "V002__base.sql", "V003__delivery.sql", "V004__studio_ledger.sql");
-    static final List<Integer> EXPECTED_STEPS = List.of(55, 24, 5, 13);
+    static final List<String> MIGRATIONS = List.of("V001__structure.sql", "V002__base.sql", "V003__delivery.sql",
+            "V004__studio_ledger.sql", "V005__private_lesson_request.sql");
+    static final List<Integer> EXPECTED_STEPS = List.of(55, 24, 5, 13, 1);
     private static final Set<String> CONFIG_KEYS = Set.of("url", "database", "user", "password",
             "tls.truststore.path", "tls.truststore.password", "tls.truststore.type");
     private static final Set<String> URL_KEYS = Set.of("sslMode", "serverTimezone", "connectionTimeZone",
@@ -87,7 +88,7 @@ public final class MySqlConnectionProbe {
             Map<String, String> migrationHashes = new LinkedHashMap<>();
             for (int index = 0; index < MIGRATIONS.size(); index++) {
                 Path file = migrations.resolve(MIGRATIONS.get(index));
-                if (index == 3 && !Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue; // legacy V003 bundle
+                if (index >= 3 && !Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue; // older preparation bundles
                 if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(file)) fail("reviewed-migration-files-required");
                 byte[] bytes = Files.readAllBytes(file);
                 if (DatabaseTool.split(new String(bytes, StandardCharsets.UTF_8)).size() != EXPECTED_STEPS.get(index)) fail("reviewed-migration-step-count-mismatch");
@@ -170,7 +171,8 @@ public final class MySqlConnectionProbe {
                                 "appliedSteps", rows.getInt(4), "totalSteps", rows.getInt(5)));
                         count++;
                     }
-                    if (count < 3 || tables.size() != (count == 4 ? 70 : 58)) fail("migration-table-count-mismatch");
+                    int expectedTables = switch (count) { case 3 -> 58; case 4 -> 70; case 5 -> 71; default -> -1; };
+                    if (tables.size() != expectedTables) fail("migration-table-count-mismatch");
                 }
                 if (!"FREE".equals(one(connection, "SELECT config_value FROM system_config WHERE config_key='booking.paymentMode' AND deleted=0"))) fail("free-booking-mode-required");
                 if (!"1".equals(one(connection, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_user' AND column_name='auth_version'"))) fail("account-auth-version-schema-required");
@@ -182,7 +184,8 @@ public final class MySqlConnectionProbe {
                     while (rows.next()) grants.add(rows.getString(1));
                 }
                 validateGrants(grants, tables);
-                passed(checks, stage, Map.of("scope", DATABASE, "businessTablesDml", tables.size() - (tables.contains("studio_wallet_entry") ? 3 : 1),
+                passed(checks, stage, Map.of("scope", DATABASE, "businessTablesDml", tables.stream()
+                                .filter(table -> DatabaseTool.runtimePrivileges(table).equals(DML)).count(),
                         "schemaHistorySelectOnly", true, "globalOrDdlOrGrantOptionOrRolePrivileges", false,
                         "rawGrantsWithheld", true));
                 report.put("status", "passed");

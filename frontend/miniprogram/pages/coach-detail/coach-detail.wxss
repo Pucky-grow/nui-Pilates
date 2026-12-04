@@ -1,7 +1,43 @@
-.head { text-align: center; }
-.big-avatar { width: 160rpx; height: 160rpx; }
-.coach-name { font-size: 38rpx; font-weight: 700; margin: 16rpx 0 6rpx; }
-.cert { padding: 10rpx 0; }
-.review { padding: 14rpx 0; border-bottom: 2rpx solid var(--line); }
-.r-score { color: var(--brown); margin-right: 12rpx; }
-.footer { padding: 24rpx; position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); }
+@import "../../styles/member.wxss";
+
+.coach-page { padding-bottom: 136rpx; padding-bottom: calc(136rpx + env(safe-area-inset-bottom)); }
+.coach-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40rpx 28rpx 34rpx;
+  background: #ebf0e5;
+  text-align: center;
+}
+.coach-portrait {
+  display: block;
+  box-sizing: border-box;
+  width: 152rpx;
+  height: 152rpx;
+  border: 5rpx solid #fff;
+  border-radius: 50%;
+  background: #dce6d6;
+}
+.coach-initial { display: flex; align-items: center; justify-content: center; color: #40563b; font-size: 34rpx; font-weight: 650; }
+.coach-name { font-size: 40rpx; font-weight: 650; margin: 16rpx 0 4rpx; color: #354731; }
+.coach-rating { margin-top: 8rpx; color: #6a5537; font-size: 25rpx; font-weight: 600; }
+.coach-content { overflow-wrap: break-word; }
+.specialties { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 14rpx; }
+.coach-intro { margin-top: 24rpx; }
+.coach-intro:first-child { margin-top: 0; }
+.coach-bio { margin-top: 12rpx; line-height: 1.7; white-space: pre-line; }
+.coach-data-row { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #e9e5dc; }
+.coach-review-score { color: #6a5537; font-weight: 600; }
+.review-content { white-space: pre-line; }
+.coach-booking {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 16rpx 28rpx 20rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid #e9e5dc;
+  background: #faf7f2;
+  z-index: 2;
+}
+.coach-book-button { width: 100%; min-height: 84rpx; }

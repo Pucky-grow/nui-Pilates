@@ -121,8 +121,16 @@ class StudioWalletService {
         }
         return db.view("""
                 SELECT e.id,e.bucket,e.kind,e.delta_fen,e.after_fen,e.business_at,e.posted_at,e.reversal_of,
-                    (SELECT r.id FROM studio_wallet_entry r WHERE r.reversal_of=e.id) AS reversed_by
-                FROM studio_wallet_entry e WHERE e.member_id=? AND e.id<?
+                    (SELECT r.id FROM studio_wallet_entry r WHERE r.reversal_of=e.id AND r.member_id=e.member_id) AS reversed_by,
+                    s.course_name,s.start_at AS course_start_at
+                FROM studio_wallet_entry e
+                LEFT JOIN studio_wallet_entry source_entry ON source_entry.id=e.reversal_of AND source_entry.member_id=e.member_id
+                LEFT JOIN studio_member_lesson l ON l.id=COALESCE(source_entry.source_id,e.source_id) AND l.member_id=e.member_id
+                    AND COALESCE(source_entry.source_kind,e.source_kind)='LESSON'
+                LEFT JOIN studio_booking_terms t ON t.booking_id=COALESCE(source_entry.source_id,e.source_id) AND t.member_id=e.member_id
+                    AND COALESCE(source_entry.source_kind,e.source_kind)='BOOKING'
+                LEFT JOIN studio_lesson_session s ON s.id=COALESCE(l.session_id,t.session_id)
+                WHERE e.member_id=? AND e.id<?
                 ORDER BY e.id DESC LIMIT 30
                 """, memberId, before);
     }
