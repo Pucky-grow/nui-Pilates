@@ -1,4 +1,9 @@
-.center { text-align: center; padding-top: 160rpx; }
-.tip { color: var(--text-light); margin-bottom: 60rpx; }
-.scan-btn { width: 480rpx; margin: 20rpx auto; }
-.checked { font-size: 60rpx; color: var(--sage-deep); font-weight: 700; }
+@import "../../styles/member.wxss";
+@import "../booking/medallion.wxss";
+
+.checkin-page { padding-top: 8vh; text-align: center; }
+.checkin-page .member-title { font-size: 52rpx; letter-spacing: 3rpx; }
+.instructions { margin: 32rpx 0; line-height: 1.85; color: var(--quiet); }
+.checkin-page .member-action { width: 100%; margin: 52rpx 0 28rpx; min-height: 96rpx; }
+.checkin-page .member-meta { margin-top: 24rpx; }
+.scan-error { color: var(--danger); }

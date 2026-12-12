@@ -1,38 +1,53 @@
-.hero { padding: 40rpx 32rpx 20rpx; }
-.hero-title { font-size: 44rpx; font-weight: 700; color: var(--text); }
-.hero-slogan { color: var(--text-light); font-size: 26rpx; margin-top: 8rpx; }
+@import "../../styles/member.wxss";
+@import "../../styles/studio-banner.wxss";
+@import "../../styles/calendar.wxss";
 
-.banner { margin: 0 24rpx; border-radius: 20rpx; overflow: hidden; height: 300rpx; }
-.banner-bg { width: 100%; height: 300rpx; background: linear-gradient(135deg, #C9CDBF, #7A8B6F); }
-.banner-img { width: 100%; height: 300rpx; }
-.banner-mask { position: absolute; left: 0; bottom: 0; width: 100%; padding: 40rpx 24rpx 20rpx; background: linear-gradient(transparent, rgba(0,0,0,0.45)); color: #fff; }
-.banner-title { font-size: 34rpx; font-weight: 600; display: block; }
-.banner-sub { font-size: 24rpx; opacity: 0.9; }
-
-.quick { display: flex; justify-content: space-around; padding: 30rpx 20rpx; }
-.quick-item { text-align: center; font-size: 24rpx; color: var(--text); }
-.qi-icon { display: block; width: 96rpx; height: 96rpx; margin: 0 auto 12rpx; padding: 22rpx; box-sizing: border-box; border-radius: 50%; background: #EFF3EC; }
-
-.newbie { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #F4EEE5, #EFF3EC); }
-.newbie-tag { color: var(--brown); font-size: 22rpx; }
-.newbie-name { font-size: 32rpx; font-weight: 600; margin: 6rpx 0; }
-.newbie-btn { width: 180rpx; padding: 14rpx 0; }
-
-.section-title { margin: 30rpx 24rpx 20rpx; font-size: 32rpx; font-weight: 600; display: flex; align-items: center; }
-.section-title::before { content: ''; width: 8rpx; height: 32rpx; background: var(--sage); border-radius: 4rpx; margin-right: 14rpx; }
-
-.h-scroll { white-space: nowrap; padding: 0 24rpx; }
-.course-card { display: inline-block; width: 220rpx; background: var(--card); border-radius: 16rpx; padding: 24rpx; margin-right: 20rpx; box-shadow: 0 4rpx 12rpx rgba(74,66,58,0.06); }
-.cc-time { color: var(--sage-deep); font-size: 30rpx; font-weight: 600; }
-.cc-name { font-size: 26rpx; margin: 8rpx 0; }
-.course-row { }
-.course-name { font-size: 30rpx; font-weight: 600; }
-
-.coach-card { display: inline-block; width: 200rpx; text-align: center; margin-right: 20rpx; }
+.banner, .signature { height: 500rpx; }
+.banner { background: var(--almond); }
+.signature { position: relative; color: #fffaf1; }
+.cover { display: block; width: 100%; height: 100%; }
+.headline {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 124rpx 0 0 44rpx;
+  font: 500 40rpx/1.65 var(--song);
+  letter-spacing: 4rpx;
+  background: linear-gradient(90deg, rgba(33,13,3,.39), transparent 72%);
+}
+.caption {
+  white-space: pre-line;
+  max-width: 47%;
+  max-height: 198rpx;
+  overflow: hidden;
+}
+.flow { display: block; width: 274rpx; height: 70rpx; margin-bottom: 40rpx; }
+.next {
+  display: flex;
+  align-items: center;
+  background: var(--wine);
+  color: #f7dcd0;
+  padding: 24rpx 42rpx;
+  gap: 26rpx;
+  font-size: 23rpx;
+  overflow-wrap: anywhere;
+}
+.next-date { max-width: 32%; padding-right: 24rpx; border-right: 1rpx solid rgba(255,255,255,.34); }
+.next-time { font: 46rpx/1.15 var(--latin); margin-top: 6rpx; color: #fffaf1; }
+.next-name { font-size: 30rpx; color: #fffaf1; margin-bottom: 6rpx; font-weight: 500; }
+.next .checkin { color: var(--wine); background: var(--paper); font-size: 26rpx; padding: 10rpx 22rpx; min-height: 72rpx; }
+.copy { flex: 1; min-width: 0; }
+.home-page { padding-top: 20rpx; }
+.home-link { min-height: 70rpx; padding: 8rpx 0; font-size: 25rpx; }
+.home-actions { border-bottom: 1rpx solid var(--light); padding: 8rpx 0; }
+.flipped { transform: rotate(180deg); }
+.home-row { display: flex; gap: 24rpx; align-items: center; min-height: 72rpx; padding: 17rpx 0; }
+.row-art { width: 100rpx; height: 92rpx; border-radius: 17rpx; }
+.row-title { font-size: 29rpx; font-weight: 500; margin-bottom: 4rpx; }
+.count { font-size: 22rpx; }
+.recommendations { white-space: nowrap; }
+.recommendation { display: inline-block; white-space: normal; vertical-align: top; width: 320rpx; margin-right: 26rpx; }
+.recommendation:last-child { margin-right: 0; }
+.recommended-cover { display: block; width: 100%; height: 260rpx; border-radius: 24rpx; margin-bottom: 16rpx; }
 .coach-avatar { width: 120rpx; height: 120rpx; }
-.coach-name { font-size: 28rpx; font-weight: 600; margin-top: 10rpx; }
-
-.article-row { }
-.article-title { font-size: 28rpx; font-weight: 500; margin-bottom: 8rpx; }
-
-.studio { display: flex; flex-direction: column; gap: 6rpx; }
+.studio { width: 144rpx; height: 118rpx; border-radius: 24rpx; }

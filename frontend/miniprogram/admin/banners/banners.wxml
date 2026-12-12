@@ -6,7 +6,7 @@
 
   <view wx:if="{{!banners.length}}" class="empty">暂无 Banner</view>
   <view class="card" wx:for="{{banners}}" wx:key="id">
-    <image wx:if="{{item.imageUrl}}" class="banner-img" src="{{item.imageUrl}}" mode="aspectFill" />
+    <image wx:if="{{item.preview}}" class="banner-img" src="{{item.preview}}" mode="aspectFill" />
     <view class="b-head">
       <view class="b-title">{{item.title || '无标题'}}</view>
       <text class="st {{item.status=='ACTIVE' ? 'on' : ''}}">{{item.statusText}}</text>

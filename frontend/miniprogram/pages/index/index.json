@@ -1,4 +1,5 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "优仪普拉提",
   "enablePullDownRefresh": true
 }

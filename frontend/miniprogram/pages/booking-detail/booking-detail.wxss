@@ -1,5 +1,14 @@
-.name { font-size: 36rpx; font-weight: 700; }
-.status { color: var(--sage-deep); margin: 8rpx 0; }
-.time { color: var(--sage-deep); font-weight: 600; }
-.footer { display: flex; gap: 20rpx; padding: 24rpx; position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); }
-.footer .btn-plain, .footer .btn-primary { flex: 1; }
+@import "../../styles/member.wxss";
+@import "../../styles/appointment.wxss";
+
+.with-actions { padding-bottom: calc(174rpx + env(safe-area-inset-bottom)); }
+.studio-photo { width: 100%; height: 326rpx; display: block; border-radius: 28rpx; margin-bottom: 34rpx; }
+.detail-time { font: 54rpx/1.35 var(--latin); display: flex; align-items: center; gap: 24rpx; margin: 14rpx 0; }
+.detail-time .member-meta { font-family: sans-serif; }
+.detail-note { margin-top: 12rpx; }
+.detail-card { margin-bottom: 24rpx; }
+.refresh-checkin { padding-left: 0; margin-top: 8rpx; }
+.member-heading { margin-bottom: 10rpx; }
+.checkin-notice { background: var(--silk); }
+.checkin-notice .member-heading { color: var(--wine); }
+.cancel-rule { margin-top: 38rpx; }

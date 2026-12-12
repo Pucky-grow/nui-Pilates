@@ -1,0 +1,29 @@
+.studio-banner-frame {
+  width: 100%;
+  height: 324rpx;
+  background: var(--almond);
+  border-radius: 24rpx;
+  overflow: hidden;
+}
+@supports (aspect-ratio: 2 / 1) {
+  .studio-banner-frame { height: auto; aspect-ratio: 2 / 1; }
+}
+.studio-banner-slide { position: relative; width: 100%; height: 100%; }
+.studio-banner-image { width: 100%; height: 100%; display: block; }
+.studio-banner-copy {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 48rpx 28rpx 36rpx;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(44, 23, 18, .82));
+}
+.studio-banner-title, .studio-banner-subtitle {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-banner-title { font: 500 38rpx/1.35 var(--song); letter-spacing: 2rpx; }
+.studio-banner-subtitle { margin-top: 6rpx; font-size: 26rpx; line-height: 1.45; }

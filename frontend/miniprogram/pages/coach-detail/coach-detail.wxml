@@ -1,25 +1,51 @@
-<view class="page" wx:if="{{coach}}">
-  <view class="card head">
-    <image wx:if="{{coach.avatar}}" class="avatar big-avatar" src="{{coach.avatar}}" mode="aspectFill" />
-    <view wx:else class="avatar big-avatar coach-avatar-fallback">{{coach.name}}</view>
-    <view class="coach-name">{{coach.name}}</view>
-    <view class="muted">{{coach.title}} · 从业{{coach.years}}年 · ★{{coach.rating}}</view>
+<view class="member-page coach-page">
+  <view wx:if="{{loading || error}}" class="member-card member-state">
+    {{loading ? '正在加载教练资料…' : error}}
+    <button wx:if="{{error}}" class="member-action secondary" bindtap="load">重试</button>
   </view>
-  <view class="card">
-    <view class="section-title">专业方向</view>
-    <view class="tag" wx:for="{{coach.specialties.split(',')}}" wx:key="*this">{{item}}</view>
-  </view>
-  <view class="card">
-    <view class="section-title">个人简介</view>
-    <view>{{coach.bio}}</view>
-  </view>
-  <view class="card" wx:if="{{coach.certificates.length}}">
-    <view class="section-title">认证证书</view>
-    <view class="cert" wx:for="{{coach.certificates}}" wx:key="name">{{item.name}} · {{item.issuer}}</view>
-  </view>
-  <view class="card" wx:if="{{reviews.length}}">
-    <view class="section-title">学员评价</view>
-    <view class="review" wx:for="{{reviews}}" wx:key="id"><text class="r-score">★{{item.coachScore}}</text>{{item.content}}</view>
-  </view>
-  <view class="footer"><button class="btn-primary" bindtap="book">预约私教</button></view>
+
+  <block wx:elif="{{coach}}">
+    <view class="coach-head">
+      <image wx:if="{{coach.avatar}}" class="coach-portrait" src="{{coach.avatar}}" mode="aspectFill" binderror="onAvatarError" />
+      <view wx:else class="coach-portrait coach-initial">{{coach.initial}}</view>
+      <view class="member-between">
+        <view class="member-title">{{coach.name}}</view>
+        <view wx:if="{{reviews.length && coach.rating > 0}}" class="member-text-link">
+          <image class="member-arrow" src="/assets/uni/icons/star.png" />{{coach.rating}}
+        </view>
+      </view>
+      <view wx:if="{{coach.credentials}}" class="member-meta">{{coach.credentials}}</view>
+    </view>
+
+    <view wx:if="{{coach.specialties.length || coach.introduction}}" class="coach-content">
+      <view wx:if="{{coach.specialties.length}}">
+        <view class="specialties">
+          <text class="member-pill" wx:for="{{coach.specialties}}" wx:key="*this">{{item}}</text>
+        </view>
+      </view>
+      <view wx:if="{{coach.introduction}}" class="coach-intro">
+        <view class="member-heading">个人简介</view>
+        <view class="coach-bio">{{coach.introduction}}</view>
+      </view>
+    </view>
+
+    <view class="coach-content" wx:if="{{coach.certificates.length}}">
+      <view class="member-heading">认证证书</view>
+      <view class="coach-data-row" wx:for="{{coach.certificates}}">
+        <view class="certificate"><image class="member-icon" src="/assets/uni/icons/award.png" />{{item.name}}</view>
+        <view wx:if="{{item.issuer}}" class="member-meta">{{item.issuer}}</view>
+      </view>
+    </view>
+    <view class="coach-content" wx:if="{{reviews.length}}">
+      <view class="member-heading">学员评价</view>
+      <view class="coach-data-row" wx:for="{{reviews}}" wx:key="id">
+        <text class="coach-review-score" wx:if="{{item.coachScore > 0}}">★ {{item.coachScore}}</text>
+        <view wx:if="{{item.content}}" class="review-content">{{item.content}}</view>
+      </view>
+    </view>
+
+    <view class="member-footer">
+      <button class="member-action coach-book-button" bindtap="book">预约私教</button>
+    </view>
+  </block>
 </view>

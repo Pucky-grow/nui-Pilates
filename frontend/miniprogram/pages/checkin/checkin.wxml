@@ -1,14 +1,21 @@
-<view class="page center">
-  <view wx:if="{{loading}}" class="tip">正在读取预约…</view>
-  <view wx:elif="{{checked}}" class="checked">✓ 签到成功</view>
-  <view wx:else>
-    <view class="tip">到店后请扫描工作人员出示的签到二维码</view>
-    <view class="muted">无法扫码时，请由教练或前台核对后代签到。</view>
-    <view wx:if="{{error}}" class="tip">{{error}}</view>
-    <button wx:if="{{canCheckin}}" class="btn-primary scan-btn" disabled="{{scanning || submitting}}" bindtap="scan">{{submitting ? '签到中…' : '扫码签到'}}</button>
-    <block wx:else>
-      <view wx:if="{{!error}}" class="muted">签到窗口为开课前 30 分钟至课程结束前。</view>
-      <button wx:if="{{bookingId}}" class="btn-plain scan-btn" bindtap="load">刷新预约状态</button>
-    </block>
-  </view>
+<import src="../booking/medallion.wxml" />
+<view class="member-page checkin-page">
+  <view wx:if="{{loading}}" class="member-state">正在读取预约…</view>
+  <block wx:elif="{{checked}}">
+    <template is="medallion" data="{{photo: 'studio', icon: 'check'}}" />
+    <view class="member-title">签到成功</view>
+    <view wx:if="{{courseName}}" class="member-meta">{{courseName}}</view>
+    <button class="member-action" bindtap="returnToBooking">返回预约详情</button>
+  </block>
+  <block wx:else>
+    <template is="medallion" data="{{photo: 'studio', icon: 'scan'}}" />
+    <view class="member-title">扫描门店签到码</view>
+    <view class="instructions">请扫描工作人员出示的二维码。<view>如无法扫码，可请教练或前台代签到。</view></view>
+    <view wx:if="{{error}}" class="scan-error">{{error}}</view>
+    <button wx:if="{{canCheckin}}" class="member-action" disabled="{{scanning || submitting}}" bindtap="scan">
+      <image class="member-icon" src="/assets/uni/icons/scan-white.png" />{{submitting ? '签到中…' : '扫码签到'}}
+    </button>
+    <button wx:elif="{{bookingId}}" class="member-action secondary" bindtap="load">刷新预约状态</button>
+    <view class="member-meta">开课前 30 分钟至课程结束前可签到</view>
+  </block>
 </view>

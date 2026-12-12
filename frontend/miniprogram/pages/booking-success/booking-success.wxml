@@ -1,0 +1,12 @@
+<import src="../booking/medallion.wxml" />
+<view class="member-page booking-result">
+  <template is="medallion" data="{{photo: 'leather', icon: 'check'}}" />
+  <view class="member-title">预约成功</view>
+  <view wx:if="{{booking}}" class="summary">
+    <view class="member-heading">{{booking.courseName}}</view>
+    <view class="time">{{booking.timeText}}</view>
+    <view class="member-meta">{{booking.courseDate}}　{{booking.coachName}}　{{booking.classroomName}}</view>
+  </view>
+  <button wx:if="{{bookingId}}" class="member-action" bindtap="viewBooking">查看预约</button>
+  <button class="member-action secondary" bindtap="continueBooking">继续约课</button>
+</view>

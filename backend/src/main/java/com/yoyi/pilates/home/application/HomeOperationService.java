@@ -63,6 +63,7 @@ public class HomeOperationService {
             m.put("courseId", h.getCourseId());
             m.put("courseName", c != null ? c.getName() : "未知课程");
             m.put("courseType", c != null ? c.getType() : "");
+            m.put("courseCover", c != null ? c.getCover() : null);
             m.put("sort", h.getSort());
             m.put("enabled", h.getEnabled());
             result.add(m);

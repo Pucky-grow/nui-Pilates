@@ -18,6 +18,7 @@
     "pages/order-detail/order-detail",
     "pages/booking-confirm/booking-confirm",
     "pages/booking-detail/booking-detail",
+    "pages/booking-success/booking-success",
     "pages/private-booking/private-booking",
     "pages/checkin/checkin",
     "pages/training/training",
@@ -86,16 +87,20 @@
       ]
     }
   ],
+  "usingComponents": {
+    "uni-header": "/components/uni-header/index"
+  },
   "window": {
+    "backgroundColor": "#FCFAF6",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#FAF7F2",
+    "navigationBarBackgroundColor": "#FCFAF6",
     "navigationBarTitleText": "优仪普拉提",
     "navigationBarTextStyle": "black"
   },
   "tabBar": {
-    "color": "#9A8F82",
-    "selectedColor": "#7A8B6F",
-    "backgroundColor": "#FFFFFF",
+    "color": "#867970",
+    "selectedColor": "#692432",
+    "backgroundColor": "#FCFAF6",
     "borderStyle": "white",
     "list": [
       {

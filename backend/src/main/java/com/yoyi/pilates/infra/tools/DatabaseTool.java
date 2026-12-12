@@ -96,6 +96,7 @@ public final class DatabaseTool {
   return switch (table) {
    case "schema_history" -> Set.of("SELECT");
    case "studio_wallet_entry", "studio_admin_audit" -> Set.of("SELECT", "INSERT");
+   case "private_lesson_request" -> Set.of("SELECT", "INSERT", "UPDATE");
    default -> Set.of("SELECT", "INSERT", "UPDATE", "DELETE");
   };
  }

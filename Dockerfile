@@ -7,7 +7,10 @@ COPY backend/src ./backend/src
 RUN mvn -B -ntp -f backend/pom.xml -DskipTests package
 
 FROM eclipse-temurin:17.0.20.1_1-jre-jammy@sha256:8993f1aed8b25fcea7a7047a7949c1866fa558fc6830d938c22c4f13b26be9d7
-RUN apt-get update && apt-get install --no-install-recommends -y libssl3=3.0.2-0ubuntu1.30 libfreetype6=2.11.1+dfsg-1ubuntu0.4 libpng16-16=1.6.37-3ubuntu0.7 libbrotli1=1.0.9-2ubuntu0.1 && rm -rf /var/lib/apt/lists/*
+# Ubuntu replaces older security package revisions in its active repositories.
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y libssl3 libfreetype6 libpng16-16 libbrotli1 \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 pilates && useradd --uid 10001 --gid pilates --no-create-home pilates && mkdir -p /data/uploads && chown pilates:pilates /data/uploads
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /build/backend/target/pilates-server.jar /app/app.jar

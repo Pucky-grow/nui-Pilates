@@ -1,5 +1,6 @@
 // admin/banners/banners.js —— 首页 Banner 管理(含启用/禁用)
 const api = require('../api');
+const { presetBanner } = require('../../utils/banner-image');
 const STATUS_TEXT = { ACTIVE: '已启用', DISABLED: '已禁用' };
 
 Page({
@@ -8,8 +9,9 @@ Page({
   load() {
     this.setData({error:''});
     return api.get('/api/coach-end/home/banners').then(banners => {
-      (banners || []).forEach(b => { b.statusText = STATUS_TEXT[b.status] || b.status; });
-      this.setData({ banners });
+      this.setData({ banners: (banners || []).map(b => ({
+        ...b, statusText: STATUS_TEXT[b.status] || b.status, preview: presetBanner(b.imageUrl) || b.imageUrl
+      })) });
     }).catch(err => this.setData({error:err.message||'加载失败，请重试'}));
   },
   add() { wx.navigateTo({ url: '/admin/banner-edit/banner-edit' }); },

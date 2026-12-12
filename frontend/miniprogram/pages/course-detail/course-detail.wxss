@@ -1,10 +1,20 @@
-.cover { width: 100%; height: 360rpx; }
-.name { font-size: 38rpx; font-weight: 700; }
-.tags { margin: 16rpx 0; }
-.slot { display: flex; align-items: center; padding: 18rpx 0; border-bottom: 2rpx solid var(--line); }
-.slot:last-child { border-bottom: none; }
-.remain { margin-left: 16rpx; color: var(--sage-deep); font-size: 24rpx; }
-.slot-btn { margin-left: auto; font-size: 24rpx; padding: 8rpx 30rpx; }
-.review { padding: 14rpx 0; border-bottom: 2rpx solid var(--line); }
-.review:last-child { border-bottom: none; }
-.r-score { color: var(--brown); margin-right: 12rpx; }
+@import "../../styles/member.wxss";
+.course-page { overflow-wrap: anywhere; padding-bottom: calc(36rpx + env(safe-area-inset-bottom)); }
+.cover { display: block; width: 100%; height: 450rpx; }
+.name { font: 600 46rpx/1.4 var(--song); }
+.section { padding: 30rpx 0; margin: 0 42rpx; border-bottom: 1rpx solid var(--light); }
+.section:last-child { border-bottom: 0; }
+.section .muted { margin-top: 12rpx; }
+.tags { margin: 15rpx 0; }
+.tags .tag { background: transparent; color: var(--quiet); padding: 0; font-size: 26rpx; }
+.tags .tag + .tag::before { content: '／'; margin-right: 10rpx; }
+.price { display: flex; align-items: center; gap: 10rpx; font-size: 25rpx; font-weight: 400; }
+.slot { display: flex; gap: 18rpx; align-items: center; padding: 20rpx 0; }
+.slot + .slot, .review + .review { border-top: 1rpx solid var(--light); }
+.slot-date { flex: 1; }
+.slot-time { font: 38rpx/1.2 var(--latin); }
+.slot-date .muted { margin-top: 6rpx; }
+.remain { max-width: 30%; color: var(--wine); font-size: 24rpx; }
+.slot-btn { min-width: 128rpx; padding: 14rpx 20rpx; font-size: 26rpx; }
+.review { padding: 16rpx 0; }
+.r-score { color: var(--wine); margin-right: 14rpx; }

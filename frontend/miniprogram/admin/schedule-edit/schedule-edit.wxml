@@ -11,7 +11,7 @@
   </view>
   <view wx:if="{{bookUserId && bookMemberName}}" class="card">
     <view class="title">为 {{bookMemberName}} 安排课程</view>
-    <view class="admin-caption">保存后会生成场次及会员预约。</view>
+    <view class="admin-caption">{{pastStart ? '这个时间已过去。已上过的课程请补录到会员账本。' : '保存后会生成场次及会员预约。'}}</view>
   </view>
   <view class="card">
     <management-form fields="{{courseFields}}" value="{{form}}" disabled="{{busy || !canEdit}}" bindchange="change"/>
@@ -26,12 +26,13 @@
       <button wx:if="{{form.courseId && !eligibleCoachCount && canAssignCoach}}" class="admin-action secondary qualification-action" disabled="{{busy}}" bindtap="assignCoach">指定授课教练</button>
     </view>
     <management-form fields="{{fields}}" value="{{form}}" disabled="{{busy || !canEdit}}" bindchange="change"/>
-    <view wx:if="{{bookUserId && bookMemberName}}" class="booking-fields">
+    <view wx:if="{{bookUserId && bookMemberName && !(bookLedgerMemberId && pastStart)}}" class="booking-fields">
       <input class="input" value="{{reason}}" placeholder="代约原因（必填）" data-key="reason" disabled="{{busy}}" bindinput="bookingInput" maxlength="255"/>
       <input class="input" value="{{remark}}" placeholder="预约备注（选填）" data-key="remark" disabled="{{busy}}" bindinput="bookingInput" maxlength="255"/>
     </view>
     <view class="actions">
-      <button wx:if="{{canEdit}}" class="admin-action primary" disabled="{{busy}}" bindtap="save">
+      <button wx:if="{{bookLedgerMemberId && pastStart}}" class="admin-action primary" disabled="{{busy}}" bindtap="recordLesson">补录历史课</button>
+      <button wx:elif="{{canEdit}}" class="admin-action primary" disabled="{{busy}}" bindtap="save">
         {{bookUserId ? '确认排课并代约' : '保存排课场次'}}
       </button>
       <button wx:if="{{id}}" class="admin-action secondary" bindtap="students">

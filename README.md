@@ -1,4 +1,4 @@
-# 优仪普拉提 · Yoyi Pilates
+# 优仪普拉提 · uni Pilates
 
 单店普拉提预约系统，包含微信小程序、Web 管理后台和 Java API。会员、教练和管理员共用小程序，业务覆盖团课、私教预约、签到、排课和线下会员课时台账。
 
@@ -52,7 +52,7 @@ H2 隔离测试需要本机 Redis 和已缓存的 Maven 依赖。上面的筛选
 
 ## 数据库与部署
 
-`database/schema.sql` 和 `database/init_data.sql` 用于本地演示。生产初始化与升级使用 `database/production/` 下的 V001 至 V004，由离线工具按需执行。首个管理员也由离线工具创建。见[初始化、升级与恢复手册](docs/PRODUCTION-UPGRADE-RUNBOOK.md)。
+`database/schema.sql` 和 `database/init_data.sql` 用于本地演示。生产初始化与升级使用 `database/production/` 下的 V001 至 V005，由离线工具按需执行。V005 的私教申请表保留，会员可预约门店已排好的私教场次。首个管理员也由离线工具创建。见[初始化、升级与恢复手册](docs/PRODUCTION-UPGRADE-RUNBOOK.md)。
 
 ```bash
 docker build -f deploy/Dockerfile.server backend

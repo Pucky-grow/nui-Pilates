@@ -1,11 +1,20 @@
+<import src="../../templates/studio-banner.wxml" />
+
 <view class="page">
   <view wx:if="{{error}}" class="card">{{error}} <button bindtap="load">重试</button></view>
   <view class="card">
     <view class="section-title">图片 <text class="req">*</text></view>
-    <view class="cover-wrap" bindtap="onImage">
-      <image wx:if="{{imageUrl}}" class="cover" src="{{imageUrl}}" mode="aspectFill" />
-      <view wx:else class="cover cover-fallback">点击上传Banner图片</view>
+    <view class="studio-banner-frame">
+      <template wx:if="{{imageUrl && !previewFailed}}" is="studioBanner" data="{{imageUrl, presetImage, imageMode, title, subtitle}}" />
+      <view wx:else class="cover-fallback" bindtap="onImage">{{previewFailed ? '预览加载失败' : '点击选择轮播图'}}</view>
     </view>
+    <view class="upload-actions">
+      <button size="mini" disabled="{{uploading || loading || submitting}}" bindtap="onImage">{{imageUrl ? '更换图片' : '选择图片'}}</button>
+      <button wx:if="{{canRetryUpload}}" size="mini" disabled="{{loading || submitting}}" bindtap="retryImage">重试上传</button>
+    </view>
+    <view wx:if="{{uploading}}" class="upload-hint">正在处理并上传图片…</view>
+    <view wx:elif="{{uploadError}}" class="upload-error">{{uploadError}}</view>
+    <view wx:else class="upload-hint">推荐 2:1 横图，例如 1200 × 600。竖图和方图完整显示，大图会自动压缩。</view>
 
     <view class="section-title">标题</view>
     <input class="input" value="{{title}}" data-k="title" bindinput="onInput" placeholder="标题" />
@@ -27,11 +36,11 @@
     <view class="section-title">是否启用</view>
     <view class="switch-row">
       <text>{{status == 'ACTIVE' ? '启用' : '禁用'}}</text>
-      <switch checked="{{status == 'ACTIVE'}}" color="#7A8B6F" bindchange="onStatus" />
+      <switch checked="{{status == 'ACTIVE'}}" color="#692432" bindchange="onStatus" />
     </view>
   </view>
 
   <view class="footer">
-    <button class="btn-primary" disabled="{{submitting || loading || error}}" bindtap="submit">{{submitting ? '保存中…' : '保存'}}</button>
+    <button class="btn-primary" disabled="{{submitting || loading || error || uploading}}" bindtap="submit">{{submitting ? '保存中…' : '保存'}}</button>
   </view>
 </view>

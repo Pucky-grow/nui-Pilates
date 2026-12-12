@@ -4,10 +4,12 @@ const transport = require('../../utils/transport');
 
 Page({
   data: {
-    username: '', password: '', agreed: false, showStaffLogin: false, wechatLoggingIn: false, loggingIn: false,
+    menuBottom: 64, agreed: false, showStaffLogin: false, wechatLoggingIn: false, loggingIn: false,
+    staffPasswordFocus: false, staffPasswordRevision: 0,
     showProfile: false, studioLedger: false, profileAvatar: '', profileNickname: ''
   },
   onLoad() {
+    this.updateMenuPosition();
     // 已登录且未超时则直接进入; 超时/无效则清除残留登录态
     const adminToken=wx.getStorageSync('adminToken');
     if(adminToken){wx.reLaunch({url:'/admin/home/home'});return;}
@@ -19,10 +21,31 @@ Page({
         .then(c => this.setData({ studioLedger: c.studioLedger === true })).catch(() => {});
     }
   },
-  onUsername(e) { this.setData({ username: e.detail.value }); },
-  onPassword(e) { this.setData({ password: e.detail.value }); },
-  toggleAgree() { this.setData({ agreed: !this.data.agreed }); },
-  toggleStaffLogin() { this.setData({ showStaffLogin: !this.data.showStaffLogin }); },
+  onUsername(e) { this.staffUsername = e.detail.value; },
+  onPassword(e) { this.staffPassword = e.detail.value; },
+  confirmUsername(e) {
+    this.onUsername(e);
+    if (this.staffUsername && !this.data.loggingIn) this.setData({ staffPasswordFocus: true });
+  },
+  clearStaffPasswordFocus() {
+    if (this.data.staffPasswordFocus) this.setData({ staffPasswordFocus: false });
+  },
+  confirmPassword(e) {
+    this.onPassword(e);
+    this.accountLogin();
+  },
+  onAgreementChange(e) { this.setData({ agreed: e.detail.value.includes('policy') }); },
+  onResize() { this.updateMenuPosition(); },
+  updateMenuPosition() {
+    const capsule = wx.getMenuButtonBoundingClientRect?.();
+    if (capsule?.bottom) this.setData({ menuBottom: capsule.bottom });
+  },
+  toggleStaffLogin() {
+    const showStaffLogin = !this.data.showStaffLogin;
+    this.setData({ showStaffLogin, staffPasswordFocus: false }, () => {
+      if (showStaffLogin) wx.pageScrollTo({ selector: '.login-panel', duration: 250 });
+    });
+  },
   openClaim() {
     if (this.requireAgree()) wx.navigateTo({ url: '/pages/offline-claim/offline-claim' });
   },
@@ -56,14 +79,15 @@ Page({
   },
 
   // 教练/员工账号密码登录
-  accountLogin() {
-    if (!this.requireAgree()) return;
-    const { username, password } = this.data;
+  accountLogin(e) {
+    if (this.data.loggingIn || !this.requireAgree()) return;
+    const submitted = e?.detail?.value;
+    const username = submitted?.username ?? this.staffUsername;
+    const password = submitted?.password ?? this.staffPassword;
     if (!username || !password) {
       wx.showToast({ title: '请输入账号和密码', icon: 'none' });
       return;
     }
-    if(this.data.loggingIn)return;
     try { transport.settings(); } catch (error) { wx.showToast({title:error.message,icon:'none'}); return; }
     this.setData({loggingIn:true});
     http.clearAuth();
@@ -103,7 +127,12 @@ Page({
         }
       },
       fail() { if (http.isAuthContextCurrent(context)) wx.showToast({ title: '服务连接失败，请检查测试地址或网络', icon: 'none' }); },
-      complete() { page.setData({loggingIn:false,password:''}); }
+      complete() {
+        page.staffPassword = '';
+        page.setData({
+          loggingIn: false, staffPasswordFocus: false, staffPasswordRevision: page.data.staffPasswordRevision + 1
+        });
+      }
     });
   },
 

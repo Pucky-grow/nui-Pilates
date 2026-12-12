@@ -1,33 +1,79 @@
-<view class="page">
-  <view class="filter-bar">
-    <view class="fb-item {{status==''?'on':''}}" bindtap="onFilter" data-v="">全部</view>
-    <view class="fb-item {{status=='BOOKED'?'on':''}}" bindtap="onFilter" data-v="BOOKED">已预约</view>
-    <view class="fb-item {{status=='SIGNED_IN'?'on':''}}" bindtap="onFilter" data-v="SIGNED_IN">已签到</view>
-    <view class="fb-item {{status=='COMPLETED'?'on':''}}" bindtap="onFilter" data-v="COMPLETED">已完成</view>
-    <view class="fb-item {{status=='CANCELLED'?'on':''}}" bindtap="onFilter" data-v="CANCELLED">已取消</view>
+<uni-header title="我的预约" english="bookings" />
+<import src="./medallion.wxml" />
+<view class="member-page bookings">
+  <view class="member-tabs">
+    <button class="member-chip {{tab === 'upcoming' ? 'selected' : ''}}" aria-pressed="{{tab === 'upcoming'}}" data-tab="upcoming" bindtap="selectTab">待上课</button>
+    <button class="member-chip {{tab === 'history' ? 'selected' : ''}}" aria-pressed="{{tab === 'history'}}" data-tab="history" bindtap="selectTab">历史预约</button>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">正在加载预约…</view>
-  <view wx:elif="{{error}}" class="empty" bindtap="load">{{error}} · 点击重试</view>
-  <view wx:elif="{{!bookings.length}}" class="empty">
-    还没有预约课程
-    <view class="btn-primary go-btn" bindtap="goCourse">去看看今天的课程吧</view>
-  </view>
-
+  <view wx:if="{{loading}}" class="member-state">正在查看预约…</view>
+  <view wx:elif="{{error}}" class="member-state">{{error}}<button class="member-action secondary" bindtap="load">重新加载</button></view>
+  <block wx:elif="{{tab === 'upcoming'}}">
+    <view wx:if="{{!nextBooking}}" class="no-booking">
+      <template is="medallion" data="{{photo: 'ball'}}" />
+      <view class="member-title">暂无待上课的预约</view>
+      <button class="member-action browse" bindtap="goCourse">查看可约课程</button>
+    </view>
+    <block wx:else>
+      <view class="next-booking">
+        <view class="next-art">
+          <image src="/assets/uni/studio.jpg" class="next-photo" mode="aspectFill" aria-hidden="true" />
+          <view class="next-when">
+            <view>{{nextBooking.weekday}}　{{nextBooking.dateText}}<text wx:if="{{nextBooking.inProgress}}">　进行中</text></view>
+            <view class="next-time">{{nextBooking.timeText}}</view>
+          </view>
+        </view>
+        <view class="next-info">
+          <view class="member-between">
+            <view class="member-title">{{nextBooking.courseName}}</view>
+            <text class="member-pill">{{statusText[nextBooking.status]}}</text>
+          </view>
+          <view class="next-meta member-meta">
+            <text class="detail" wx:if="{{nextBooking.coachName}}">{{nextBooking.coachName}}</text>
+            <text class="detail" wx:if="{{nextBooking.classroomName}}">{{nextBooking.classroomName}}</text>
+            <text class="detail" wx:if="{{nextBooking.checkinText}}">{{nextBooking.checkinText}}</text>
+          </view>
+          <view class="booking-actions">
+            <button class="member-action {{nextBooking.canCheckin ? 'secondary' : ''}}" bindtap="goDetail" data-id="{{nextBooking.id}}">预约详情</button>
+            <button wx:if="{{nextBooking.canCheckin}}" class="member-action" bindtap="checkin">
+              <image class="scan-icon" src="/assets/uni/icons/scan-white.png" aria-hidden="true" />去签到
+            </button>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{upcoming.length}}" class="member-heading list-title">后续预约</view>
+      <view wx:for="{{upcoming}}" wx:key="id" class="booking-row" bindtap="goDetail" data-id="{{item.id}}">
+        <view class="booking-date">
+          <view class="short-date">{{item.shortDate}}</view>
+          <view>{{item.weekday}}</view>
+        </view>
+        <view class="row-copy">
+          <view class="row-heading">{{item.courseName}}</view>
+          <view class="member-meta">{{item.timeText}}　{{item.coachName}}</view>
+          <view wx:if="{{item.classroomName}}" class="member-meta">{{item.classroomName}}</view>
+        </view>
+        <text class="booking-status">{{statusText[item.status]}}</text>
+        <image class="arrow" src="/assets/uni/icons/chevron-right.png" aria-hidden="true" />
+      </view>
+    </block>
+  </block>
   <block wx:else>
-  <view class="card" wx:for="{{bookings}}" wx:key="id" bindtap="goDetail" data-id="{{item.id}}">
-    <view class="b-head">
-      <text class="b-name">{{item.courseName}}</text>
-      <text class="b-status">{{statusText[item.status]}}</text>
-    </view>
-    <view class="b-time">{{item.courseDate}} {{item.startTime}} - {{item.endTime}}</view>
-    <view class="muted">{{item.coachName}} · {{item.classroomName}}</view>
-    <view class="b-foot">
-      <text wx:if="{{item.packageName}}" class="muted">课包: {{item.packageName}}</text>
-      <view wx:if="{{item.canCancel}}" class="btn-plain b-cancel" catchtap="onCancel" data-id="{{item.id}}">{{cancellingId == item.id ? '处理中…' : '取消预约'}}</view>
-      <view wx:if="{{item.canCheckin}}" class="btn-primary b-checkin" catchtap="onCheckin" data-id="{{item.id}}">去签到</view>
-      <view wx:if="{{item.status=='COMPLETED'}}" class="btn-plain b-cancel" catchtap="goAgain" data-cid="{{item.courseId}}">再次预约</view>
-    </view>
-  </view>
+    <view wx:if="{{!history.length}}" class="member-state">暂无历史预约</view>
+    <block wx:for="{{history}}" wx:key="id">
+      <view wx:if="{{item.monthText && (!index || history[index - 1].monthText !== item.monthText)}}" class="member-heading list-title">{{item.monthText}}</view>
+      <view class="history-row" bindtap="goDetail" data-id="{{item.id}}">
+        <image class="course-art" mode="aspectFill" src="{{item.imageUrl}}" aria-hidden="true" />
+        <view class="row-copy">
+          <view class="member-meta">{{item.shortDate}}　{{item.timeText}}</view>
+          <view class="row-heading">{{item.courseName || '课程预约'}}</view>
+          <view class="member-meta">{{statusText[item.status] || '预约记录'}}<text wx:if="{{item.coachName}}"> · {{item.coachName}}</text></view>
+          <view wx:if="{{item.feeText}}" class="member-meta">{{item.feeText}}</view>
+        </view>
+        <button wx:if="{{item.status === 'COMPLETED' && item.courseId}}" class="member-action quiet rebook" catchtap="goAgain" data-cid="{{item.courseId}}">
+          再次预约<image class="arrow" src="/assets/uni/icons/arrow-up-right.png" aria-hidden="true" />
+        </button>
+        <image wx:else class="arrow" src="/assets/uni/icons/chevron-right.png" aria-hidden="true" />
+      </view>
+    </block>
   </block>
 </view>

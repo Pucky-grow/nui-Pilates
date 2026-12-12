@@ -1,5 +1,11 @@
 const u = require('../common');
 
+const entryIcons = {
+  members: 'contact-round', bookings: 'scan', schedules: 'calendar-range',
+  'studio-ledger': 'clipboard-list', 'ledger-overview': 'chart-no-axes-combined',
+  'late-fees': 'receipt-text', proposals: 'file-check-2', reviews: 'calendar-clock'
+};
+
 const sections = [
   { title: '门店日常', items: [
     ['members', '会员档案', '查找会员、建档和维护资料', 'member:view'],
@@ -8,7 +14,7 @@ const sections = [
   ] },
   { title: '待办与对账', items: [
     ['studio-ledger', '账本待办', '核实收退款、历史课和待结算课费'],
-    ['ledger-overview', '经营账本', '按天、周、月查看营业额、已上课数和剩余课次', 'statistics:view'],
+    ['ledger-overview', '经营账本', '查看课程消费、净收款和上课人次', 'statistics:view'],
     ['late-fees', '临时取消费', '核对单笔费用，决定收取或免收'],
     ['proposals', '课程申请审核', '审核教练提交的新课程申请', 'manager:course:proposal:view'],
     ['reviews', '请假与调课审核', '处理教练的请假和排班变更', 'schedule:update']
@@ -40,7 +46,7 @@ function visibleSections(ledger, lateFees) {
       .map(([page, label, description]) => {
         if (page === 'accounts' && !u.isAdmin()) return { page, label: '修改登录密码', description: '修改当前账号的密码' };
         if (page === 'bookings' && !u.isAdmin()) return { page, label, description: '查看系统预约和签到情况' };
-        return { page, label, description };
+        return { page, label, description, icon: entryIcons[page] || '' };
       })
   })).filter(section => section.items.length);
 }

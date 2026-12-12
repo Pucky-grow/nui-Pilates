@@ -2,11 +2,13 @@ package com.yoyi.pilates.ledger;
 
 import static com.yoyi.pilates.ledger.LedgerRules.*;
 
+import com.yoyi.pilates.common.exception.BusinessException;
 import com.yoyi.pilates.common.util.JsonUtils;
 import com.yoyi.pilates.common.util.StudioTime;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +31,8 @@ class StudioLessonService {
     record LessonInput(Long id, Integer version, Long sessionId, Long bookingId, String outcome,
                        LocalDateTime cancelledAt, String decision, String manualAmount,
                        String reason, Boolean duplicateConfirmed) {}
+    record LessonBatchInput(String courseName, String coachName, String courseType, String price,
+                            String decision, String manualAmount, String reason, List<LocalDateTime> starts) {}
     record Review(String quote, String reason) {}
     record Quote(String token, long amountFen, String bucket, String basis, Long ruleId, long priceFen, long balanceFen,
                  DebitPreview preview) {}
@@ -76,55 +80,57 @@ class StudioLessonService {
 
     @Transactional
     public long saveSession(long actor, String key, SessionInput input) {
-        return db.command(actor, key, "SESSION_SAVE", input, () -> {
-            String type = oneOf(input.courseType(), "课程类型", "GROUP", "PRIVATE");
-            var schedule = input.scheduleId() == null ? null : schedule(input.scheduleId());
-            String source = optional(input.sourceRef(), 128, "来源编号");
-            String course = schedule == null ? required(input.courseName(), 64, "课程名称") : schedule.text("course_name");
-            String coach = schedule == null ? required(input.coachName(), 64, "教练") : schedule.text("coach_name");
-            String original = schedule == null ? null : schedule.text("original_type");
-            if (List.of("GROUP", "PRIVATE").contains(Objects.requireNonNullElse(original, "")) && !original.equals(type)) {
-                throw invalid("课程类型须与原排课一致");
-            }
-            var start = schedule == null ? past(input.startAt(), "开课时间") : scheduleTime(schedule, "start_time");
-            var end = schedule != null ? scheduleTime(schedule, "end_time")
-                    : input.endAt() == null ? null : past(input.endAt(), "下课时间");
-            if (end != null && !end.isAfter(start)) throw invalid("下课时间须晚于开课时间");
-            long price = fen(input.price());
-            if (input.ruleId() != null) rule(type, input.ruleId(), start);
-            // A start-only historical session is a point in time. Equal bounds fit the installed NOT NULL schema.
-            var endBound = Objects.requireNonNullElse(end, start);
-            long id;
-            try {
-                if (input.id() == null) {
-                    id = db.insert("""
-                            INSERT INTO studio_lesson_session(schedule_id,source_ref,course_name,coach_name,original_type,
-                                course_type,start_at,end_at,price_fen,rule_id) VALUES(?,?,?,?,?,?,?,?,?,?)
-                            """, input.scheduleId(), source, course, coach, original, type, start, endBound, price, input.ruleId());
-                } else {
-                    id = input.id();
-                    var old = session(id, true);
-                    if (!Objects.equals(old.id("schedule_id"), input.scheduleId())
-                            || input.version() == null || old.number("version") != input.version()) throw conflict("场次已变化，请刷新");
-                    if (db.find("SELECT id FROM studio_member_lesson WHERE session_id=? AND state='VERIFIED' LIMIT 1", id) != null
-                            || db.find("SELECT booking_id FROM studio_booking_terms WHERE session_id=? LIMIT 1", id) != null) {
-                        throw conflict("场次已有核实记录或预约约定，费用与时间已锁定");
-                    }
-                    if (end == null && start.equals(old.time("start_at")) && old.time("end_at") != null) {
-                        endBound = old.time("end_at");
-                    }
-                    db.audit(actor, "SESSION_PRIOR", id, old.values());
-                    db.update("""
-                            UPDATE studio_lesson_session SET source_ref=?,course_name=?,coach_name=?,course_type=?,
-                                start_at=?,end_at=?,price_fen=?,rule_id=?,version=version+1 WHERE id=?
-                            """, source, course, coach, type, start, endBound, price, input.ruleId(), id);
+        return db.command(actor, key, "SESSION_SAVE", input, () -> saveSessionRecord(actor, input));
+    }
+
+    private long saveSessionRecord(long actor, SessionInput input) {
+        String type = oneOf(input.courseType(), "课程类型", "GROUP", "PRIVATE");
+        var schedule = input.scheduleId() == null ? null : schedule(input.scheduleId());
+        String source = optional(input.sourceRef(), 128, "来源编号");
+        String course = schedule == null ? required(input.courseName(), 64, "课程名称") : schedule.text("course_name");
+        String coach = schedule == null ? required(input.coachName(), 64, "教练") : schedule.text("coach_name");
+        String original = schedule == null ? null : schedule.text("original_type");
+        if (List.of("GROUP", "PRIVATE").contains(Objects.requireNonNullElse(original, "")) && !original.equals(type)) {
+            throw invalid("课程类型须与原排课一致");
+        }
+        var start = schedule == null ? past(input.startAt(), "开课时间") : scheduleTime(schedule, "start_time");
+        var end = schedule != null ? scheduleTime(schedule, "end_time")
+                : input.endAt() == null ? null : past(input.endAt(), "下课时间");
+        if (end != null && !end.isAfter(start)) throw invalid("下课时间须晚于开课时间");
+        long price = fen(input.price());
+        if (input.ruleId() != null) rule(type, input.ruleId(), start);
+        // A start-only historical session is a point in time. Equal bounds fit the installed NOT NULL schema.
+        var endBound = Objects.requireNonNullElse(end, start);
+        long id;
+        try {
+            if (input.id() == null) {
+                id = db.insert("""
+                        INSERT INTO studio_lesson_session(schedule_id,source_ref,course_name,coach_name,original_type,
+                            course_type,start_at,end_at,price_fen,rule_id) VALUES(?,?,?,?,?,?,?,?,?,?)
+                        """, input.scheduleId(), source, course, coach, original, type, start, endBound, price, input.ruleId());
+            } else {
+                id = input.id();
+                var old = session(id, true);
+                if (!Objects.equals(old.id("schedule_id"), input.scheduleId())
+                        || input.version() == null || old.number("version") != input.version()) throw conflict("场次已变化，请刷新");
+                if (db.find("SELECT id FROM studio_member_lesson WHERE session_id=? AND state='VERIFIED' LIMIT 1", id) != null
+                        || db.find("SELECT booking_id FROM studio_booking_terms WHERE session_id=? LIMIT 1", id) != null) {
+                    throw conflict("场次已有核实记录或预约约定，费用与时间已锁定");
                 }
-            } catch (DuplicateKeyException ex) {
-                throw conflict("该排课或来源编号已建立场次，请选择原场次");
+                if (end == null && start.equals(old.time("start_at")) && old.time("end_at") != null) {
+                    endBound = old.time("end_at");
+                }
+                db.audit(actor, "SESSION_PRIOR", id, old.values());
+                db.update("""
+                        UPDATE studio_lesson_session SET source_ref=?,course_name=?,coach_name=?,course_type=?,
+                            start_at=?,end_at=?,price_fen=?,rule_id=?,version=version+1 WHERE id=?
+                        """, source, course, coach, type, start, endBound, price, input.ruleId(), id);
             }
-            db.audit(actor, "SESSION_SAVE", id, session(id, false).values());
-            return id;
-        });
+        } catch (DuplicateKeyException ex) {
+            throw conflict("该排课或来源编号已建立场次，请选择原场次");
+        }
+        db.audit(actor, "SESSION_SAVE", id, session(id, false).values());
+        return id;
     }
 
     LedgerStore.Row schedule(long id) {
@@ -161,52 +167,84 @@ class StudioLessonService {
     public long saveLesson(long memberId, long actor, String key, LessonInput input) {
         return db.command(actor, key, "LESSON_SAVE", List.of(memberId, input), () -> {
             db.lockMember(memberId);
-            var session = inputSession(input, true);
-            var facts = inputFacts(memberId, session, input);
-            Long bookingId = facts.booking() == null ? null : facts.booking().number("id");
-            String reason = required(input.reason(), 255, "凭据或原因");
-            if (bookingId == null && session.text("source_ref") == null) {
-                var duplicate = db.find("""
-                        SELECT l.id FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
-                        WHERE l.member_id=? AND s.start_at=? AND s.coach_name=? AND l.session_id<>?
-                        AND l.id<>? AND l.state NOT IN ('REVERSED','VOIDED') LIMIT 1
-                        """, memberId, session.time("start_at"), session.text("coach_name"), input.sessionId(),
-                        Objects.requireNonNullElse(input.id(), 0L));
-                if (duplicate != null) {
-                    if (!Boolean.TRUE.equals(input.duplicateConfirmed())) {
-                        throw conflict("发现同一时间和教练的补录 #" + duplicate.number("id") + "，请核对。确属另一节时选中重复核对并注明依据");
-                    }
-                    db.audit(actor, "LESSON_DUPLICATE_CONFIRMED", memberId, Map.of("matchedId", duplicate.number("id"), "reason", reason));
-                }
-            }
-            long id;
-            try {
-                if (input.id() == null) {
-                    id = db.insert("""
-                            INSERT INTO studio_member_lesson(member_id,session_id,booking_id,outcome,cancelled_at,
-                                decision,manual_fen,reason,recorded_at) VALUES(?,?,?,?,?,?,?,?,?)
-                            """, memberId, input.sessionId(), bookingId, facts.outcome(), facts.cancelled(),
-                            facts.decision(), facts.manualFen(), reason, StudioTime.now());
-                } else {
-                    id = input.id();
-                    var old = lesson(memberId, id);
-                    if (!List.of("PENDING_VERIFY", "RETURNED", "REVERSED").contains(old.text("state"))
-                            || input.version() == null || old.number("version") != input.version()) {
-                        throw conflict("课程记录已变化，请刷新");
-                    }
-                    db.audit(actor, "LESSON_PRIOR", id, old.values());
-                    db.update("""
-                            UPDATE studio_member_lesson SET session_id=?,booking_id=?,outcome=?,cancelled_at=?,decision=?,
-                                manual_fen=?,reason=?,state='PENDING_VERIFY',settlement='UNPOSTED',version=version+1,
-                                rule_id=NULL,price_fen=NULL,amount_fen=NULL,bucket=NULL,entry_id=NULL,verified_at=NULL WHERE id=?
-                            """, input.sessionId(), bookingId, facts.outcome(), facts.cancelled(), facts.decision(), facts.manualFen(), reason, id);
-                }
-            } catch (DuplicateKeyException ex) {
-                throw conflict("该会员已有此场次或预约的补录，请核对原记录");
-            }
-            db.audit(actor, "LESSON_SAVE", id, lesson(memberId, id).values());
-            return id;
+            return saveLessonRecord(memberId, actor, input);
         });
+    }
+
+    @Transactional
+    public long saveLessonBatch(long memberId, long actor, String key, LessonBatchInput input) {
+        return db.command(actor, key, "LESSON_BATCH_SAVE", List.of(memberId, input), () -> {
+            if (input.starts() == null || input.starts().isEmpty() || input.starts().size() > 30) {
+                throw invalid("每批请选择 1 至 30 个开课时间");
+            }
+            var starts = input.starts().stream().map(at -> past(at, "开课时间")).toList();
+            if (new HashSet<>(starts).size() != starts.size()) throw invalid("开课日期和时间重复");
+            var decision = oneOf(input.decision(), "结算方式", "RULE", "MANUAL", "WAIVE", "EXTERNAL", "RECORD_ONLY");
+            long price = fen(input.price());
+            if ("MANUAL".equals(decision) && fen(input.manualAmount()) > price) {
+                throw invalid("每节扣费不能超过单人标准价");
+            }
+            db.lockMember(memberId);
+            for (var start : starts) {
+                try {
+                    long sessionId = saveSessionRecord(actor, new SessionInput(null, null, null, null,
+                            input.courseName(), input.coachName(), input.courseType(), start, null, input.price(), null));
+                    saveLessonRecord(memberId, actor, new LessonInput(null, null, sessionId, null, "ATTENDED", null,
+                            decision, input.manualAmount(), input.reason(), false));
+                } catch (BusinessException ex) {
+                    throw new BusinessException(ex.getCode(), start.toString().replace('T', ' ') + "：" + ex.getMessage());
+                }
+            }
+            return starts.size();
+        });
+    }
+
+    private long saveLessonRecord(long memberId, long actor, LessonInput input) {
+        var session = inputSession(input, true);
+        var facts = inputFacts(memberId, session, input);
+        Long bookingId = facts.booking() == null ? null : facts.booking().number("id");
+        String reason = required(input.reason(), 255, "凭据或原因");
+        if (bookingId == null && session.text("source_ref") == null) {
+            var duplicate = db.find("""
+                    SELECT l.id FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
+                    WHERE l.member_id=? AND s.start_at=? AND s.coach_name=? AND l.session_id<>?
+                    AND l.id<>? AND l.state NOT IN ('REVERSED','VOIDED') LIMIT 1
+                    """, memberId, session.time("start_at"), session.text("coach_name"), input.sessionId(),
+                    Objects.requireNonNullElse(input.id(), 0L));
+            if (duplicate != null) {
+                if (!Boolean.TRUE.equals(input.duplicateConfirmed())) {
+                    throw conflict("发现同一时间和教练的补录 #" + duplicate.number("id") + "，请核对。确属另一节时选中重复核对并注明依据");
+                }
+                db.audit(actor, "LESSON_DUPLICATE_CONFIRMED", memberId, Map.of("matchedId", duplicate.number("id"), "reason", reason));
+            }
+        }
+        long id;
+        try {
+            if (input.id() == null) {
+                id = db.insert("""
+                        INSERT INTO studio_member_lesson(member_id,session_id,booking_id,outcome,cancelled_at,
+                            decision,manual_fen,reason,recorded_at) VALUES(?,?,?,?,?,?,?,?,?)
+                        """, memberId, input.sessionId(), bookingId, facts.outcome(), facts.cancelled(),
+                        facts.decision(), facts.manualFen(), reason, StudioTime.now());
+            } else {
+                id = input.id();
+                var old = lesson(memberId, id);
+                if (!List.of("PENDING_VERIFY", "RETURNED", "REVERSED").contains(old.text("state"))
+                        || input.version() == null || old.number("version") != input.version()) {
+                    throw conflict("课程记录已变化，请刷新");
+                }
+                db.audit(actor, "LESSON_PRIOR", id, old.values());
+                db.update("""
+                        UPDATE studio_member_lesson SET session_id=?,booking_id=?,outcome=?,cancelled_at=?,decision=?,
+                            manual_fen=?,reason=?,state='PENDING_VERIFY',settlement='UNPOSTED',version=version+1,
+                            rule_id=NULL,price_fen=NULL,amount_fen=NULL,bucket=NULL,entry_id=NULL,verified_at=NULL WHERE id=?
+                        """, input.sessionId(), bookingId, facts.outcome(), facts.cancelled(), facts.decision(), facts.manualFen(), reason, id);
+            }
+        } catch (DuplicateKeyException ex) {
+            throw conflict("该会员已有此场次或预约的补录，请核对原记录");
+        }
+        db.audit(actor, "LESSON_SAVE", id, lesson(memberId, id).values());
+        return id;
     }
 
     private LedgerStore.Row inputSession(LessonInput input, boolean lock) {
@@ -458,19 +496,20 @@ class StudioLessonService {
     }
 
     List<Map<String, Object>> lessons(long memberId, long before, boolean admin) {
-        if (admin) {
-            return db.view("""
-                    SELECT l.*,s.course_name,s.coach_name,s.course_type,s.start_at,s.schedule_id
-                    FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
-                    WHERE l.member_id=? AND l.id<? ORDER BY l.id DESC LIMIT 30
-                    """, memberId, before);
-        }
         LocalDateTime cursorTime = null;
         if (before != Long.MAX_VALUE) {
             cursorTime = db.require("""
                     SELECT s.start_at FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
                     WHERE l.member_id=? AND l.id=?
                     """, memberId, before).time("start_at");
+        }
+        if (admin) {
+            return db.view("""
+                    SELECT l.*,s.course_name,s.coach_name,s.course_type,s.start_at,s.schedule_id
+                    FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
+                    WHERE l.member_id=? AND (? IS NULL OR s.start_at<? OR (s.start_at=? AND l.id<?))
+                    ORDER BY s.start_at DESC,l.id DESC LIMIT 30
+                    """, memberId, cursorTime, cursorTime, cursorTime, before);
         }
         return db.view("""
                 SELECT l.id,l.booking_id,l.outcome,l.settlement,l.settlement_basis,l.amount_fen,l.bucket,

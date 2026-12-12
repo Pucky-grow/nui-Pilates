@@ -1,10 +1,46 @@
-.filter-bar { display: flex; padding: 16rpx 24rpx; gap: 16rpx; }
-.fb-item { padding: 8rpx 26rpx; border-radius: 30rpx; background: #fff; color: var(--text-light); font-size: 24rpx; }
-.fb-item.on { background: var(--sage); color: #fff; }
-.go-btn { width: 360rpx; margin: 30rpx auto; }
-.b-head { display: flex; justify-content: space-between; }
-.b-name { font-size: 30rpx; font-weight: 600; }
-.b-status { font-size: 24rpx; color: var(--sage-deep); }
-.b-time { color: var(--sage-deep); font-weight: 600; margin: 10rpx 0; }
-.b-foot { display: flex; align-items: center; margin-top: 16rpx; }
-.b-cancel, .b-checkin { margin-left: auto; font-size: 24rpx; padding: 8rpx 26rpx; }
+@import "../../styles/member.wxss";
+@import "./medallion.wxss";
+
+.bookings { padding-top: 0; }
+.no-booking { text-align: center; padding-top: 64rpx; }
+.no-booking .browse { margin: 50rpx auto; width: 400rpx; }
+.next-booking { background: #f4ede5; border-radius: 30rpx; overflow: hidden; }
+.next-art { position: relative; }
+.next-photo { display: block; width: 100%; height: 350rpx; }
+.next-when {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(20deg, rgba(20,10,3,.68), transparent 80%);
+  color: #fff;
+  padding: 36rpx;
+}
+.next-time { font: 60rpx/1.15 var(--latin); margin-top: 10rpx; }
+.next-info { padding: 36rpx 32rpx; }
+.next-info .member-pill { background: #ecdbd2; }
+.next-meta { margin-top: 12rpx; color: #65564e; }
+.next-meta .detail + .detail::before { content: '　/　'; }
+.booking-actions { display: flex; gap: 22rpx; margin-top: 34rpx; }
+.booking-actions .member-action { flex: 1; padding: 16rpx 12rpx; }
+.scan-icon { width: 36rpx; height: 36rpx; }
+.list-title { margin: 44rpx 0 12rpx; }
+.booking-row, .history-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 0;
+  border-bottom: 1rpx solid var(--light);
+}
+.booking-date { color: var(--wine); font-size: 24rpx; text-align: center; }
+.short-date { font: 42rpx/1.25 var(--latin); }
+.booking-row .row-copy { border-left: 1rpx solid var(--light); padding-left: 24rpx; }
+.row-copy { flex: 1; min-width: 0; }
+.row-heading { font-size: 29rpx; font-weight: 500; margin: 6rpx 0; }
+.booking-status { color: var(--wine); font-size: 24rpx; }
+.arrow { width: 28rpx; height: 28rpx; }
+.history-row { min-height: 164rpx; }
+.course-art { width: 128rpx; height: 140rpx; border-radius: 18rpx; }
+.history-row .member-meta { font-size: 23rpx; }
+.rebook { padding: 12rpx 0; font-size: 25rpx; gap: 5rpx; }

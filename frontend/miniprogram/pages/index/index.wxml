@@ -1,71 +1,120 @@
-<view class="page">
-  <!-- 品牌头部 -->
-  <view class="hero">
-    <view class="hero-title">优仪普拉提</view>
-    <view class="hero-slogan">{{slogan}}</view>
+<import src="../../templates/studio-banner.wxml" />
+<template name="signature">
+  <view class="signature">
+    <image class="cover" mode="aspectFill" src="/assets/uni/hero.jpg" aria-hidden="true" />
+    <view class="headline">
+      <image class="flow" mode="aspectFit" src="/assets/uni/flow.png" aria-label="In Flow" />
+      <view class="caption">{{caption === '让身体回到更舒展的状态' ? '让身体回到\n更舒展的状态' : caption}}</view>
+    </view>
   </view>
+</template>
+<template name="nextClass">
+  <view class="next" bindtap="openNextBooking">
+    <view class="next-date">
+      <view>{{booking.dayText}} · {{booking.inProgress ? '进行中' : '下节课'}}</view>
+      <view class="next-time">{{booking.startText}}</view>
+    </view>
+    <view class="copy">
+      <view class="next-name">{{booking.courseName}}</view>
+      <text>{{booking.coachName}}</text>
+      <text wx:if="{{booking.classroomName}}">　{{booking.classroomName}}</text>
+      <text wx:if="{{booking.status === 'SIGNED_IN'}}">　已签到</text>
+    </view>
+    <button wx:if="{{booking.canCheckin}}" class="member-action checkin" catchtap="checkin">去签到</button>
+    <image wx:else class="member-icon" src="/assets/uni/icons/chevron-right-white.png" aria-label="待上课 {{count}} 场" />
+  </view>
+</template>
 
-  <!-- Banner -->
-  <swiper wx:if="{{banners.length}}" class="banner" indicator-dots autoplay circular>
-    <swiper-item wx:for="{{banners}}" wx:key="id">
-      <view class="banner-bg">
-        <image wx:if="{{item.imageUrl}}" class="banner-img" src="{{item.imageUrl}}" mode="aspectFill" />
-        <view class="banner-mask">
-          <text class="banner-title">{{item.title}}</text>
-          <text class="banner-sub">{{item.subtitle}}</text>
-        </view>
+<uni-header brand="{{true}}" />
+<template wx:if="{{nextBooking.canCheckin}}" is="nextClass" data="{{booking: nextBooking, count: upcomingCount}}" />
+<swiper wx:if="{{banners.length}}" class="banner" autoplay="{{banners.length > 1}}" circular="{{banners.length > 1}}" interval="5000" indicator-dots="{{banners.length > 1}}" indicator-active-color="#fff" indicator-color="rgba(255,255,255,.5)">
+  <swiper-item wx:for="{{banners}}" wx:key="id" data-index="{{index}}" bindtap="openBanner">
+    <template wx:if="{{item.signature}}" is="signature" data="{{caption: item.subtitle || slogan}}" />
+    <template wx:else is="studioBanner" data="{{...item}}" />
+  </swiper-item>
+</swiper>
+<view wx:else bindtap="goAbout">
+  <template is="signature" data="{{caption: slogan}}" />
+</view>
+<template wx:if="{{nextBooking && !nextBooking.canCheckin}}" is="nextClass" data="{{booking: nextBooking, count: upcomingCount}}" />
+
+<view class="member-page home-page">
+  <view class="member-between">
+    <view class="member-heading">七日可约</view>
+    <button class="member-action quiet home-link" bindtap="goCourse">完整课表<image class="member-arrow" src="/assets/uni/icons/arrow-right.png" /></button>
+  </view>
+  <view wx:if="{{planLoading || planError}}" class="member-state">
+    {{planLoading ? '正在查看课表…' : planError}}
+    <button wx:if="{{planError}}" class="member-action secondary" bindtap="loadAvailability">重试</button>
+  </view>
+  <block wx:else>
+    <view class="week">
+      <button wx:for="{{days}}" wx:key="date" class="day {{selectedDate === item.date ? 'selected' : ''}}" aria-label="{{item.date}} 可约 {{item.count}} 场" aria-pressed="{{selectedDate === item.date}}" data-date="{{item.date}}" bindtap="selectDay">
+        <text>{{index === 0 ? '今天' : index === 1 ? '明天' : item.label}}</text>
+        <text class="day-number">{{item.day}}</text>
+        <text class="count">{{item.count}} 场</text>
+      </button>
+    </view>
+    <view wx:if="{{!dayCount}}" class="member-state">{{availableTotal ? '这天暂无可约场次' : '未来 7 天暂无可约场次'}}</view>
+    <view wx:for="{{available}}" wx:key="id" class="member-line home-row" bindtap="goSchedule" data-id="{{item.id}}">
+      <image class="row-art" src="{{item.imageUrl}}" mode="aspectFill" />
+      <view class="copy">
+        <view class="row-title">{{item.courseName}}</view>
+        <view class="member-meta">{{item.timeText}}　{{item.coachName}}</view>
       </view>
-    </swiper-item>
-  </swiper>
-
-  <!-- 快捷入口 -->
-  <view class="quick">
-    <view class="quick-item" bindtap="goCourse"><image class="qi-icon" src="/assets/icons/booking.png" mode="aspectFit"/><text>预约课程</text></view>
-    <view class="quick-item" bindtap="goPrivate"><image class="qi-icon" src="/assets/icons/private.png" mode="aspectFit"/><text>私教预约</text></view>
-    <view class="quick-item" bindtap="goBookings"><image class="qi-icon" src="/assets/icons/booking.png" mode="aspectFit"/><text>我的预约</text></view>
-    <view class="quick-item" bindtap="goCoaches"><image class="qi-icon" src="/assets/icons/coach.png" mode="aspectFit"/><text>教练团队</text></view>
-  </view>
-
-  <!-- 今日课程 -->
-  <view class="section-title">今日课程</view>
-  <scroll-view wx:if="{{todayCourses.length}}" scroll-x class="h-scroll">
-    <view class="course-card" wx:for="{{todayCourses}}" wx:key="id" bindtap="goSchedule" data-id="{{item.id}}">
-      <view class="cc-time">{{item.startTime}}</view>
-      <view class="cc-name">{{item.courseName}}</view>
-      <view class="muted">{{item.coachName}} · {{item.remaining}}席</view>
+      <view class="member-text-link">余 {{item.remaining}} 席<image class="member-arrow" src="/assets/uni/icons/chevron-right.png" /></view>
     </view>
-  </scroll-view>
-  <view wx:else class="empty">今日暂无课程</view>
-
-  <!-- 热门课程 -->
-  <view class="section-title">热门课程</view>
-  <view class="card course-row" wx:for="{{hotCourses}}" wx:key="id" bindtap="goCourseDetail" data-id="{{item.courseId}}">
-    <view class="course-name">{{item.courseName}}</view>
-    <view class="muted">{{item.difficulty}} · {{item.durationMinutes}}分钟</view>
-    <view class="tag">{{item.coachName}}</view>
+  </block>
+  <view class="member-between home-actions">
+    <button wx:if="{{dayCount > 2 && !planLoading && !planError}}" class="member-action quiet home-link" bindtap="toggleAvailability">
+      {{expanded ? '收起当天场次' : '展开全部 ' + dayCount + ' 场'}}
+      <image class="member-arrow {{expanded ? 'flipped' : ''}}" src="/assets/uni/icons/chevron-down.png" />
+    </button>
+    <text wx:elif="{{!planLoading && !planError}}" class="member-meta">七日共 {{availableTotal}} 场</text>
+    <button class="member-action quiet home-link" bindtap="goPrivate">
+      <image class="member-arrow" src="/assets/uni/icons/user.png" />私教预约<image class="member-arrow" src="/assets/uni/icons/arrow-up-right.png" />
+    </button>
   </view>
-
-  <!-- 教练团队 -->
-  <view class="section-title">教练团队</view>
-  <scroll-view scroll-x class="h-scroll">
-    <view class="coach-card" wx:for="{{coaches}}" wx:key="id" bindtap="goCoach" data-id="{{item.id}}">
+  <block wx:if="{{hotCourses.length}}">
+    <view class="member-heading member-section">门店推荐</view>
+    <scroll-view scroll-x class="recommendations">
+      <view wx:for="{{hotCourses}}" wx:key="courseId" class="recommendation" bindtap="goCourseDetail" data-id="{{item.courseId}}">
+        <image class="recommended-cover" src="{{item.courseCover}}" mode="aspectFill" data-id="{{item.courseId}}" data-image="{{item.courseCover}}" binderror="onCourseCoverError" />
+        <view class="row-title">{{item.courseName}}</view>
+        <view class="member-meta">{{item.typeText}}</view>
+      </view>
+    </scroll-view>
+  </block>
+  <block wx:if="{{coaches.length}}">
+    <view class="member-between member-section">
+      <view class="member-heading">教练团队</view>
+      <button class="member-action quiet home-link" bindtap="goCoaches">全部教练 ›</button>
+    </view>
+    <view wx:for="{{coaches}}" wx:key="coachId" class="member-line home-row" bindtap="goCoach" data-id="{{item.coachId}}">
       <image wx:if="{{item.avatar}}" class="avatar coach-avatar" src="{{item.avatar}}" mode="aspectFill" />
-      <view wx:else class="avatar coach-avatar coach-avatar-fallback">{{item.name}}</view>
-      <view class="coach-name">{{item.name}}</view>
-      <view class="muted">{{item.title}}</view>
+      <view wx:else class="avatar coach-avatar coach-avatar-fallback">{{item.initial}}</view>
+      <view class="copy">
+        <view class="row-title">{{item.coachName}}</view>
+        <view class="member-meta">{{item.coachTitle}}</view>
+      </view>
+      <image class="member-arrow" src="/assets/uni/icons/chevron-right.png" />
     </view>
-  </scroll-view>
-
-  <!-- 普拉提知识 -->
-  <view class="section-title">普拉提知识</view>
-  <view class="card article-row" wx:for="{{articles}}" wx:key="id" bindtap="goArticle" data-id="{{item.id}}">
-    <view class="article-title">{{item.title}}</view>
-    <view class="muted">{{item.author}} · {{item.views}}阅读</view>
-  </view>
-
-  <!-- 工作室地址 -->
-  <view class="card studio" bindtap="goAbout">
-    <text>📍 {{studio.address || '查看工作室地址'}}</text>
-    <text class="muted">{{studio.hours}}</text>
+  </block>
+  <block wx:if="{{articles.length}}">
+    <view class="member-heading member-section">普拉提知识</view>
+    <view wx:for="{{articles}}" wx:key="id" class="member-line home-row" bindtap="goArticle" data-id="{{item.id}}">
+      <image class="member-icon" src="/assets/uni/icons/book-open.png" />
+      <text class="copy">{{item.title}}</text>
+      <image class="member-arrow" src="/assets/uni/icons/chevron-right.png" />
+    </view>
+  </block>
+  <button wx:if="{{contentError}}" class="member-action quiet" bindtap="loadContent">{{contentError}} · 重试</button>
+  <view class="home-row member-section" bindtap="goAbout">
+    <image class="studio" src="/assets/uni/studio.jpg" mode="aspectFill" />
+    <view class="copy">
+      <view class="member-heading">工作室信息</view>
+      <view class="member-meta">{{studio.address || '营业时间与到店地址'}}</view>
+    </view>
+    <image class="member-arrow" src="/assets/uni/icons/chevron-right.png" />
   </view>
 </view>

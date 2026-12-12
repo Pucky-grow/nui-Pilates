@@ -1,0 +1,22 @@
+.week { display: flex; align-items: center; justify-content: space-between; margin: 20rpx 0; }
+.day {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 82rpx;
+  min-height: 122rpx;
+  padding: 12rpx 0;
+  margin: 0;
+  gap: 6rpx;
+  font-size: 23rpx;
+  line-height: 1.4;
+  background: transparent;
+  border-radius: 56rpx;
+  color: var(--quiet);
+}
+.day::after { border: none; }
+.day-number { font: 44rpx/1.1 var(--latin); color: var(--ink); }
+.day.selected, .day.selected .day-number { background: var(--wine); color: #fffaf4; }
