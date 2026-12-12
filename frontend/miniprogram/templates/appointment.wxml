@@ -1,0 +1,19 @@
+<template name="field">
+  <view class="appointment-field">
+    <image class="member-icon" src="/assets/uni/icons/{{icon}}.png" aria-hidden="true" />
+    <text class="member-meta">{{label}}</text>
+    <text class="appointment-value">{{value}}</text>
+  </view>
+</template>
+
+<template name="appointment">
+  <view class="appointment-fields">
+    <block wx:if="{{showTime}}">
+      <template is="field" data="{{icon: 'calendar', label: '上课日期', value: item.courseDate}}" />
+      <template is="field" data="{{icon: 'clock', label: '上课时间', value: item.timeText}}" />
+    </block>
+    <template wx:if="{{item.coachName}}" is="field" data="{{icon: 'user', label: '授课教练', value: item.coachName}}" />
+    <template wx:if="{{item.classroomName}}" is="field" data="{{icon: 'pin', label: '上课教室', value: item.classroomName}}" />
+    <template wx:if="{{item.packageName}}" is="field" data="{{icon: 'ticket', label: '适用课包', value: item.packageName}}" />
+  </view>
+</template>

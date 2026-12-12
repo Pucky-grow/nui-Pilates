@@ -1,0 +1,10 @@
+<template name="medallion">
+  <view class="medallion" aria-hidden="true">
+    <view class="medallion-ring" />
+    <view class="medallion-ring second" />
+    <image class="medallion-photo" mode="aspectFill" src="/assets/uni/{{photo}}.jpg" />
+    <view wx:if="{{icon}}" class="medallion-seal">
+      <image class="medallion-icon" src="/assets/uni/icons/{{icon}}-white.png" />
+    </view>
+  </view>
+</template>

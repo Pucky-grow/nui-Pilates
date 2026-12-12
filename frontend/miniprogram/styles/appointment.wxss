@@ -1,0 +1,7 @@
+.appointment-fields {
+  border-top: 1rpx solid var(--light);
+  padding: 18rpx 0;
+}
+.appointment-field { display: flex; align-items: center; gap: 18rpx; min-height: 84rpx; }
+.appointment-field .member-meta { flex-shrink: 0; }
+.appointment-value { flex: 1; text-align: right; }

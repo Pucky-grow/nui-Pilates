@@ -1,3 +1,8 @@
 @import "../../styles/member.wxss";
-.booking-result { display: flex; flex-direction: column; gap: 16rpx; padding: 36rpx 28rpx; }
-.booking-result .member-title { margin-bottom: 12rpx; }
+@import "../booking/medallion.wxss";
+
+.booking-result { text-align: center; }
+.booking-result .member-title { letter-spacing: 4rpx; font-size: 54rpx; margin-bottom: 52rpx; }
+.summary { border-top: 1rpx solid var(--light); border-bottom: 1rpx solid var(--light); padding: 40rpx 0; margin-bottom: 56rpx; }
+.summary .time { font: 52rpx/1.4 var(--latin); color: var(--wine); margin: 10rpx 0; }
+.booking-result .member-action { width: 100%; margin: 22rpx 0 0; min-height: 96rpx; }

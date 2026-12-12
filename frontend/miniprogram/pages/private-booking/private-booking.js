@@ -1,5 +1,7 @@
 const api = require('../../services/api');
 const http = require('../../utils/request');
+const { scheduleDisplay } = require('../../utils/member-booking');
+const { coachAvatar } = require('../../utils/visuals');
 const GOALS = ['体态改善', '核心训练', '身体塑形', '运动基础', '柔韧性训练', '产后运动恢复', '日常身体管理'];
 Page({
   data: { coaches: [], coachIndex: 0, goals: GOALS, goal: '', schedules: [], pkgIndex: 0, packages: [], bookingMode: '', loadingSetup: true, loading: true, error: '', submitting: false },
@@ -19,7 +21,7 @@ Page({
       this.requestedCoach = null;
       const privatePackages = packages.filter(pack => pack.type === 'PRIVATE');
       const pkgIndex = Math.max(0, privatePackages.findIndex(pack => pack.id === selectedPackage));
-      this.setData({ coaches, coachIndex, bookingMode: rules.bookingMode, packages: privatePackages, pkgIndex, loadingSetup: false });
+      this.setData({ coaches: coaches.map(c => ({ ...c, avatar: coachAvatar(c.avatar) })), coachIndex, bookingMode: rules.bookingMode, packages: privatePackages, pkgIndex, loadingSetup: false });
       return this.loadSchedules();
     } catch (error) {
       if (generation === this.generation) this.setData({ loadingSetup: false, loading: false, error: error?.message || '私教课程加载失败，请重试' });
@@ -38,7 +40,7 @@ Page({
     const generation = this.generation = (this.generation || 0) + 1;
     this.setData({ loading: true, schedules: [], ...(keepError ? {} : { error: '' }) });
     if (!coach) { this.setData({ loading: false, schedules: [] }); return Promise.resolve(); }
-    return api.coachSchedules(coach.id).then(list => { if (generation === this.generation) this.setData({ schedules: list.filter(s => s.courseType === 'PRIVATE' && s.bookable), loading: false }); })
+    return api.coachSchedules(coach.id).then(list => { if (generation === this.generation) this.setData({ schedules: list.filter(s => s.courseType === 'PRIVATE' && s.bookable).map(scheduleDisplay), loading: false }); })
       .catch(e => { if (generation === this.generation) this.setData({ loading: false, error: (e && e.message) || '私教时段加载失败，请重试' }); });
   },
   submit(e) {

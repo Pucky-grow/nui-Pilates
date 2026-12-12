@@ -1,5 +1,11 @@
 const u = require('../common');
 
+const entryIcons = {
+  members: 'contact-round', bookings: 'scan', schedules: 'calendar-range',
+  'studio-ledger': 'clipboard-list', 'ledger-overview': 'chart-no-axes-combined',
+  'late-fees': 'receipt-text', proposals: 'file-check-2', reviews: 'calendar-clock'
+};
+
 const sections = [
   { title: '门店日常', items: [
     ['members', '会员档案', '查找会员、建档和维护资料', 'member:view'],
@@ -40,7 +46,7 @@ function visibleSections(ledger, lateFees) {
       .map(([page, label, description]) => {
         if (page === 'accounts' && !u.isAdmin()) return { page, label: '修改登录密码', description: '修改当前账号的密码' };
         if (page === 'bookings' && !u.isAdmin()) return { page, label, description: '查看系统预约和签到情况' };
-        return { page, label, description };
+        return { page, label, description, icon: entryIcons[page] || '' };
       })
   })).filter(section => section.items.length);
 }

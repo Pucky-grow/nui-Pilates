@@ -7,7 +7,7 @@ Page({
   data: {
     phoneEnabled: false, studioLedger: false, profile: null, profileError: '', points: null, unread: 0, isCoach: false, identity: '',
     accounts: [], walletLoading: false, walletError: false,
-    showNickname: false, nicknameInput: '', nicknameLen: 0,
+    showProfileTools: false, showNickname: false, nicknameInput: '', nicknameLen: 0,
     showPhone: false, phoneInput: '', codeInput: '', countdown: 0, sentCode: ''
   },
   onShow() {
@@ -80,6 +80,9 @@ Page({
   },
 
   // ===== 昵称弹窗 =====
+  toggleProfileTools() {
+    this.setData({ showProfileTools: !this.data.showProfileTools });
+  },
   editNickname() {
     const cur = (this.data.profile && this.data.profile.nickname) || '';
     this.setData({ showNickname: true, nicknameInput: cur, nicknameLen: cur.length });

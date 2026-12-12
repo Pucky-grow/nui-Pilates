@@ -1,0 +1,40 @@
+.wallet {
+  overflow: hidden;
+  position: relative;
+  padding: 38rpx 34rpx;
+  border-radius: 30rpx;
+  background: linear-gradient(116deg, #521c2b, #792e3b);
+  color: #fff5e7;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.wallet-lines {
+  position: absolute;
+  top: -40rpx;
+  right: 0;
+  width: 100%;
+  height: 300rpx;
+  opacity: .35;
+}
+.wallet-heading, .wallet-note, .wallet-accounts { position: relative; }
+.wallet-title { font-family: var(--song); font-size: 36rpx; font-weight: 600; }
+.wallet-link, .wallet-label { font-size: 24rpx; }
+.wallet-label { color: #f8ddcf; }
+.wallet-brand { width: 114rpx; height: 42rpx; }
+.wallet-note { margin-top: 32rpx; font-size: 26rpx; }
+.wallet-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 24rpx 14rpx;
+  margin-top: 52rpx;
+}
+.wallet-account { max-width: 100%; min-width: 0; }
+.wallet-amount {
+  margin-top: 10rpx;
+  font: 44rpx/1.1 var(--latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -1rpx;
+  overflow-wrap: anywhere;
+}

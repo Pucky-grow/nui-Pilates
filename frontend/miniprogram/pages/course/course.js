@@ -1,6 +1,6 @@
 const api = require('../../services/api');
 const { localDate, weekday } = require('../../utils/util');
-const { scheduleDisplay } = require('../../utils/member-booking');
+const { scheduleDisplay, bookingGroups } = require('../../utils/member-booking');
 
 Page({
   data: {
@@ -17,11 +17,13 @@ Page({
     }
     const generation = this.generation = (this.generation || 0) + 1;
     this.setData({ loading: true, error: '', schedules: [], days: [] });
-    return api.bookingRules().then(rules => {
+    const bookings = app.globalData?.token ? api.myBookings().catch(() => []) : [];
+    return Promise.all([api.bookingRules(), bookings]).then(([rules, rows]) => {
       if (generation !== this.generation) return;
+      this.reserved = new Map(bookingGroups(rows).upcoming.map(row => [String(row.scheduleId), row.status]));
       const days = Array.from({ length: rules.advanceDays + 1 }, (_, i) => {
         const date = localDate(i);
-        return { date, label: i === 0 ? '今天' : i === 1 ? '明天' : weekday(date), short: date.slice(5).replace('-', '/') };
+        return { date, label: i === 0 ? '今天' : i === 1 ? '明天' : weekday(date), day: date.slice(8), month: Number(date.slice(5, 7)), year: date.slice(0, 4) };
       });
       const dayIndex = Math.max(0, days.findIndex(day => day.date === this.selectedDate));
       this.setData({ waitlistEnabled: rules.waitlistEnabled === true, days, dayIndex });
@@ -39,8 +41,16 @@ Page({
     return api.schedules({ date: day.date, days: 1, timeOfDay: this.data.timeOfDay || undefined, difficulty: this.data.difficulty || undefined })
       .then(items => {
         if (generation !== this.generation) return;
-        const rank = item => item.bookable ? 0 : this.data.waitlistEnabled && item.bookingStatus === 'FULL' ? 1 : 2;
-        const schedules = items.map(scheduleDisplay).sort((left, right) => rank(left) - rank(right));
+        const rank = item => item.bookable ? 0 : item.canWaitlist ? 1 : 2;
+        const schedules = items.map(item => {
+          const status = this.reserved.get(String(item.id));
+          return {
+            ...scheduleDisplay(item),
+            bookedText: status === 'SIGNED_IN' ? '已签到' : status ? '已预约' : '',
+            bookable: !status && item.bookable,
+            canWaitlist: !status && this.data.waitlistEnabled && item.bookingStatus === 'FULL'
+          };
+        }).sort((left, right) => rank(left) - rank(right));
         this.setData({ schedules, loading: false });
       })
       .catch(error => { if (generation === this.generation) this.setData({ loading: false, error: error?.message || '场次加载失败，请重试' }); });
@@ -60,7 +70,7 @@ Page({
   goDetail(e) {
     const id = e.currentTarget.dataset.id;
     const schedule = this.data.schedules.find(row => String(row.id) === String(id));
-    if (!schedule || this.data.loading || (!schedule.bookable && !(this.data.waitlistEnabled && schedule.bookingStatus === 'FULL'))) return;
+    if (!schedule || this.data.loading || (!schedule.bookable && !schedule.canWaitlist)) return;
     wx.navigateTo({ url: '/pages/booking-confirm/booking-confirm?scheduleId=' + id });
   },
   goCourseDetail(e) {

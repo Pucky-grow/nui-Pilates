@@ -87,16 +87,20 @@
       ]
     }
   ],
+  "usingComponents": {
+    "uni-header": "/components/uni-header/index"
+  },
   "window": {
+    "backgroundColor": "#FCFAF6",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#FAF7F2",
+    "navigationBarBackgroundColor": "#FCFAF6",
     "navigationBarTitleText": "优仪普拉提",
     "navigationBarTextStyle": "black"
   },
   "tabBar": {
-    "color": "#625D52",
-    "selectedColor": "#40563B",
-    "backgroundColor": "#FFFFFF",
+    "color": "#867970",
+    "selectedColor": "#692432",
+    "backgroundColor": "#FCFAF6",
     "borderStyle": "white",
     "list": [
       {

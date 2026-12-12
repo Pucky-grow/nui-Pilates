@@ -1,5 +1,7 @@
 const api = require('../../services/api');
 
+const { coachAvatar } = require('../../utils/visuals');
+
 Page({
   data: { coach: null, reviews: [], loading: true, error: '' },
   onLoad(options) {
@@ -15,7 +17,7 @@ Page({
       const experience = coach.years > 0 ? '从业 ' + coach.years + ' 年' : '';
       this.setData({
         coach: {
-          ...coach, specialties, introduction: coach.bio?.trim() || '',
+          ...coach, avatar: coachAvatar(coach.avatar), specialties, introduction: coach.bio?.trim() || '',
           initial: Array.from(coach.name?.trim() || '教练').slice(0, 2).join(''),
           credentials: [title, experience].filter(Boolean).join(' · ')
         },

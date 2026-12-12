@@ -5,7 +5,7 @@
   <view class="card">
     <view class="section-title">图片 <text class="req">*</text></view>
     <view class="studio-banner-frame">
-      <template wx:if="{{imageUrl && !previewFailed}}" is="studioBanner" data="{{imageUrl, imageMode, title, subtitle}}" />
+      <template wx:if="{{imageUrl && !previewFailed}}" is="studioBanner" data="{{imageUrl, presetImage, imageMode, title, subtitle}}" />
       <view wx:else class="cover-fallback" bindtap="onImage">{{previewFailed ? '预览加载失败' : '点击选择轮播图'}}</view>
     </view>
     <view class="upload-actions">
@@ -36,7 +36,7 @@
     <view class="section-title">是否启用</view>
     <view class="switch-row">
       <text>{{status == 'ACTIVE' ? '启用' : '禁用'}}</text>
-      <switch checked="{{status == 'ACTIVE'}}" color="#7A8B6F" bindchange="onStatus" />
+      <switch checked="{{status == 'ACTIVE'}}" color="#692432" bindchange="onStatus" />
     </view>
   </view>
 
