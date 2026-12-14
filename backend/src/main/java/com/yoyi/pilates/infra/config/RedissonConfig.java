@@ -20,6 +20,7 @@ import org.springframework.boot.ssl.SslBundles;
  * 导致本机无密码 Redis 连接失败. 这里仅当密码非空时才设置, 二者行为对齐.</p>
  */
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "yoyi.state.backend", havingValue = "redis", matchIfMissing = true)
 public class RedissonConfig {
 
     @Bean

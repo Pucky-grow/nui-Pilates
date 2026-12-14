@@ -29,7 +29,8 @@ with tempfile.TemporaryDirectory(prefix='pilates-isolated-') as directory:
             else: raise SystemExit('isolated Redis did not start')
             env = os.environ.copy()
             if goal == 'package':
-                for fixture in ('PILATES_TEST_MYSQL_URL', 'PILATES_TEST_MYSQL_FRESH_URL', 'PILATES_LIVE_WEB_URL', 'PILATES_REDIS_TLS_FIXTURE'):
+                for fixture in ('PILATES_TEST_MYSQL_URL', 'PILATES_TEST_MYSQL_FRESH_URL', 'PILATES_TEST_POSTGRES_URL',
+                                'PILATES_LIVE_WEB_URL', 'PILATES_REDIS_TLS_FIXTURE'):
                     env.pop(fixture, None)
             # Maven may use a newer Homebrew JDK than the java selected on PATH.
             settings = subprocess.run(['java', '-XshowSettings:properties', '-version'], capture_output=True, text=True)
@@ -37,8 +38,9 @@ with tempfile.TemporaryDirectory(prefix='pilates-isolated-') as directory:
             if java_home or env.get('PILATES_TEST_JAVA_HOME'):
                 env['JAVA_HOME'] = env.get('PILATES_TEST_JAVA_HOME') or env.get('JAVA_HOME') or java_home
             env.update(PILATES_TEST_REDIS_PORT=str(port), PILATES_TEST_REDIS_PASSWORD=password)
-            command = ['mvn', '-B', '-ntp', *([] if online else ['-o']), '-f', str(root / 'server/pom.xml'),
-                '-Dpilates.build.directory=' + os.environ.get('PILATES_TEST_BUILD_DIR', str(root / 'server/target-round2')), '-Dspring.profiles.active=junit',
+            env.pop('YOYI_STATE_BACKEND', None)
+            command = ['mvn', '-B', '-ntp', *([] if online else ['-o']), '-f', str(root / 'backend/pom.xml'),
+                '-Dpilates.build.directory=' + os.environ.get('PILATES_TEST_BUILD_DIR', str(root / 'backend/target-round2')), '-Dspring.profiles.active=junit',
                 '-Dspring.datasource.url=jdbc:h2:mem:${random.uuid};MODE=MySQL;NON_KEYWORDS=USER,ORDER,MEMBER,TYPE;DB_CLOSE_DELAY=-1',
                 '-Dspring.datasource.driver-class-name=org.h2.Driver', '-Dspring.datasource.username=sa', '-Dspring.datasource.password=',
                 '-Dspring.data.redis.host=127.0.0.1', '-Dspring.data.redis.port=' + str(port), '-Dspring.data.redis.password=${PILATES_TEST_REDIS_PASSWORD}',

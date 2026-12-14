@@ -61,7 +61,7 @@ class MemberHttpBoundaryTest extends BookingFixture {
         }
         assertEquals(1, attendanceMapper.selectCount(null));
         assertEquals("ONSITE_QR", attendanceMapper.selectList(null).get(0).getCheckinType());
-        redis.delete("pilates:attendance:code:" + code);
+        runtimeState.delete("pilates:attendance:code:" + code);
         mvc.perform(post(path).header("Authorization", member).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(jsonPath("$.code").value(40000));
     }
@@ -92,7 +92,7 @@ class MemberHttpBoundaryTest extends BookingFixture {
                 .andExpect(jsonPath("$.code").value(0)).andExpect(jsonPath("$.data.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.data.publicCancelReason").value("教室临时维护"));
     }
-    String token(String type){String t=jwt.createToken(userId,type);redis.opsForValue().set(RedisKeys.loginToken(t),"1");return "Bearer "+t;}
+    String token(String type){String t=jwt.createToken(userId,type);runtimeState.put(RedisKeys.loginToken(t),"1",java.time.Duration.ofHours(1));return "Bearer "+t;}
     Long backoffice(String role){SysUserEntity u=new SysUserEntity();u.setId(userId);u.setUsername("backoffice");u.setPassword("unused-in-jwt-test");u.setName("后台");u.setStatus("ACTIVE");accounts.insert(u);SysRoleEntity r=new SysRoleEntity();r.setCode(role);r.setName(role);r.setStatus("ACTIVE");roles.insert(r);SysUserRoleEntity ur=new SysUserRoleEntity();ur.setUserId(userId);ur.setRoleId(r.getId());accountRoles.insert(ur);return r.getId();}
     @Test void realAdminJwtCannotReadOrMutateMemberNamespacesDespiteIdCollision() throws Exception {
         backoffice("ADMIN");String auth=token("ADMIN");

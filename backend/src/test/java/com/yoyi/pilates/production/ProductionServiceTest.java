@@ -18,8 +18,8 @@ class ProductionServiceTest extends BookingFixture {
   admin();long account=accounts.create("synthetic_coach","合成教练账号",password,"COACH",coachId);
   jdbc.update("UPDATE coach SET openid=? WHERE id=?",users.selectById(userId).getOpenid(),coachId);
   jdbc.update("INSERT INTO sys_permission(code,name,type) VALUES('coach:course:proposal:create','本人方案','API')");
-  jdbc.update("INSERT INTO sys_role_permission(role_id,permission_id) SELECT r.id,p.id FROM sys_role r JOIN sys_permission p WHERE r.code='COACH' AND p.code='coach:course:proposal:create'");
-  String token=jwt.createToken(userId,"MP_USER");redis.opsForValue().set(com.yoyi.pilates.common.constant.RedisKeys.loginToken(token),"1");
+  jdbc.update("INSERT INTO sys_role_permission(role_id,permission_id) SELECT r.id,p.id FROM sys_role r CROSS JOIN sys_permission p WHERE r.code='COACH' AND p.code='coach:course:proposal:create'");
+  String token=jwt.createToken(userId,"MP_USER");runtimeState.put(com.yoyi.pilates.common.constant.RedisKeys.loginToken(token),"1",java.time.Duration.ofHours(1));
   var client=HttpClient.newHttpClient();var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
   java.util.function.Supplier<Integer> create=()->{try{
    var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/coach-end/course-proposals")).header("Authorization","Bearer "+token).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString("{\"courseName\":\"合成草稿\",\"courseType\":\"GROUP\"}")).build();
@@ -47,7 +47,9 @@ class ProductionServiceTest extends BookingFixture {
  @Test void loginLimitBlocksBeforeBcryptThenExpires() {
   admin();for(int n=0;n<10;n++)assertThrows(BusinessException.class,()->auth.adminLogin("secure_operator","wrong"));
   clearInvocations(encoder);assertThrows(BusinessException.class,()->auth.adminLogin("secure_operator",password));verify(encoder,never()).matches(any(),any());
-  String key="pilates:login:failure:account:"+LoginProtection.digest("secure_operator");assertTrue(redis.getExpire(key)>0&&redis.getExpire(key)<=300);redis.delete(key);assertNotNull(auth.adminLogin("secure_operator",password).getToken());
+  String key="pilates:login:failure:account:"+LoginProtection.digest("secure_operator");assertEquals("10",runtimeState.get(key));
+  if(redis!=null)assertTrue(redis.getExpire(key)>0&&redis.getExpire(key)<=300);
+  runtimeState.delete(key);assertNotNull(auth.adminLogin("secure_operator",password).getToken());
  }
  @Test void resetDisableAndOwnPasswordRevokeRealHttpSessions()throws Exception{
   long root=admin();String token=auth.adminLogin("secure_operator",password).getToken();assertEquals(0,httpCode(token));accounts.reset(root,password+"2");assertEquals(40100,httpCode(token));
@@ -96,7 +98,7 @@ class ProductionServiceTest extends BookingFixture {
  }
  private void makeOutboxDue() {
   // H2 rounds a MySQL-mode DATETIME to seconds, so set it strictly before the dispatch boundary.
-  jdbc.update("UPDATE event_outbox SET next_attempt_at=TIMESTAMPADD(SECOND,-1,CURRENT_TIMESTAMP)");
+  jdbc.update("UPDATE event_outbox SET next_attempt_at=?", java.time.LocalDateTime.now().minusMinutes(1));
  }
  @Autowired org.springframework.context.ApplicationContext context;
  @Test void schedulerVisitsBeyondFirstTwoHundredAndFiveHundredRows(){
@@ -129,28 +131,20 @@ class ProductionServiceTest extends BookingFixture {
  @MockitoSpyBean com.yoyi.pilates.marketing.application.CouponService couponSpy;
  @Test void timeoutOrderBatchContinuesBeyondFailedRowAndRollsBackThatOrder(){
   var expired = java.time.LocalDateTime.now().minusHours(1);
-  for(int n=0;n<205;n++)jdbc.update("INSERT INTO `order`(order_no,user_id,total_amount,pay_amount,points_amount,status,created_at) VALUES(?,?,0,0,0,'PENDING',?)","historical-test-"+n,userId,expired);
-  jdbc.update("UPDATE `order` SET user_coupon_id=42 WHERE id=1");doThrow(new IllegalStateException("controlled restore failure")).when(couponSpy).restore(eq(42L),eq(1L));
-  assertEquals(204,orders.closeTimeoutOrders(30));assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM `order` WHERE id=1",String.class));assertEquals("CLOSED",jdbc.queryForObject("SELECT status FROM `order` WHERE id=205",String.class));
-  reset(couponSpy);jdbc.update("UPDATE `order` SET user_coupon_id=NULL WHERE id=1");assertEquals(1,orders.closeTimeoutOrders(30));assertEquals(0,orders.closeTimeoutOrders(30));
- }
-
- @MockitoSpyBean org.redisson.api.RedissonClient redissonSpy;
- @Test void databaseMemberMutexProtectsDailyLimitWhenRedisMemberMutexIsUnavailable()throws Exception {
-  var missing=mock(org.redisson.api.RLock.class);when(missing.isHeldByCurrentThread()).thenReturn(true);
-  doReturn(missing).when(redissonSpy).getLock(com.yoyi.pilates.booking.application.ScheduleExecution.memberLock(userId));
-  List<Runnable> calls=new ArrayList<>();for(int n=0;n<6;n++){long schedule=newSchedule(8,1,12+n);calls.add(()->bookings.book(userId,schedule,null,null));}
-  assertEquals(3,parallel(calls));assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM booking WHERE status='BOOKED'",Integer.class));
+  for(int n=0;n<205;n++)jdbc.update(backend.identifiers("INSERT INTO `order`(order_no,user_id,total_amount,pay_amount,points_amount,status,created_at) VALUES(?,?,0,0,0,'PENDING',?)"),"historical-test-"+n,userId,expired);
+  jdbc.update(backend.identifiers("UPDATE `order` SET user_coupon_id=42 WHERE id=1"));doThrow(new IllegalStateException("controlled restore failure")).when(couponSpy).restore(eq(42L),eq(1L));
+  assertEquals(204,orders.closeTimeoutOrders(30));assertEquals("PENDING",jdbc.queryForObject(backend.identifiers("SELECT status FROM `order` WHERE id=1"),String.class));assertEquals("CLOSED",jdbc.queryForObject(backend.identifiers("SELECT status FROM `order` WHERE id=205"),String.class));
+  reset(couponSpy);jdbc.update(backend.identifiers("UPDATE `order` SET user_coupon_id=NULL WHERE id=1"));assertEquals(1,orders.closeTimeoutOrders(30));assertEquals(0,orders.closeTimeoutOrders(30));
  }
 
  @Autowired com.yoyi.pilates.trade.application.PaymentService payments;
  @Autowired com.yoyi.pilates.trade.application.RefundService refunds;
  @Test void positivePaymentInitiationAndRefundStayClosedBeforeAnyEffect(){
-  jdbc.update("INSERT INTO `order`(order_no,user_id,total_amount,pay_amount,status) VALUES('closed-capability',?,10,10,'PENDING')",userId);
-  long order=jdbc.queryForObject("SELECT id FROM `order` WHERE order_no='closed-capability'",Long.class);
+  jdbc.update(backend.identifiers("INSERT INTO `order`(order_no,user_id,total_amount,pay_amount,status) VALUES('closed-capability',?,10,10,'PENDING')"),userId);
+  long order=jdbc.queryForObject(backend.identifiers("SELECT id FROM `order` WHERE order_no='closed-capability'"),Long.class);
   org.springframework.test.util.ReflectionTestUtils.setField(payments,"mockEnabled",false);
   try {assertThrows(BusinessException.class,()->payments.createPayParams(userId,order));}finally{org.springframework.test.util.ReflectionTestUtils.setField(payments,"mockEnabled",true);}
-  assertThrows(BusinessException.class,()->refunds.refund(order,"隔离拒绝测试","synthetic"));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM payment",Integer.class));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM refund",Integer.class));assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM `order` WHERE id=?",String.class,order));
+  assertThrows(BusinessException.class,()->refunds.refund(order,"隔离拒绝测试","synthetic"));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM payment",Integer.class));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM refund",Integer.class));assertEquals("PENDING",jdbc.queryForObject(backend.identifiers("SELECT status FROM `order` WHERE id=?"),String.class,order));
  }
 
  @Test void multipartHttpUploadAndCourseBannerCoachRoundTripKeepStableReferences() throws Exception {
@@ -183,7 +177,7 @@ class ProductionServiceTest extends BookingFixture {
   admin();
   String token = auth.adminLogin("secure_operator", password).getToken();
   context.getBean(com.yoyi.pilates.member.application.MemberService.class).ensureMember(userId);
-  jdbc.update("UPDATE `user` SET openid=NULL WHERE id=?", userId);
+  jdbc.update(backend.identifiers("UPDATE `user` SET openid=NULL WHERE id=?"), userId);
   long otherUser = newUser();
   var png = new ByteArrayOutputStream();
   ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);

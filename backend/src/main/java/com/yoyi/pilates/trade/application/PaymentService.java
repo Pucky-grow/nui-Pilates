@@ -18,6 +18,7 @@ import com.yoyi.pilates.trade.infrastructure.mapper.PaymentMapper;
 import com.yoyi.pilates.user.infrastructure.entity.UserEntity;
 import com.yoyi.pilates.user.infrastructure.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
+import com.yoyi.pilates.infra.state.InsertIfAbsent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
@@ -53,6 +54,7 @@ public class PaymentService {
     private final UserMapper userMapper;
     private final EventPublisher eventPublisher;
     private final com.yoyi.pilates.common.config.DevelopmentCapabilities capabilities;
+    private final InsertIfAbsent inserts;
 
     @Value("${yoyi.pay.mock-enabled:false}")
     private boolean mockEnabled;
@@ -217,9 +219,7 @@ public class PaymentService {
         payment.setAmount(order.getPayAmount());
         payment.setChannel(mockEnabled ? "MOCK" : "WECHAT");
         payment.setStatus("PENDING");
-        try {
-            paymentMapper.insert(payment);
-        } catch (DuplicateKeyException e) {
+        if (!inserts.insert(() -> paymentMapper.insert(payment))) {
             // 并发创建: 读已存在的支付单
             return paymentMapper.selectOne(new LambdaQueryWrapper<PaymentEntity>()
                     .eq(PaymentEntity::getOutTradeNo, order.getOrderNo()));

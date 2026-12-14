@@ -4,10 +4,13 @@
 
 ## 版本与兼容关系
 
+下文的离线升级面向 MySQL。当前 `database/production/` 目录包含到 V006 的全部版本。使用完整目录会按序执行所有待处理版本。现有 V005 + Redis 无需升级。PostgreSQL 新库请单独阅读[个人版适配与验证](CLOUDBASE-PERSONAL.md)。
+
 | 版本 | 结构 | 运行条件 |
 |---|---|---|
 | Round2/3 旧应用 | 新有效预约索引，尚无生产扩展 | 不可假定其懂得 `auth_version` / outbox / 私有文件 |
-| 本轮应用 | V001/V002/V003，历史记录全为 DONE 或经审核 BASELINED | 首发 FREE，DML 运行账号，无 Mock，持久 outbox；启动会核对版本、权限、时区 |
+| MySQL + Redis | 至少 V003，支持连续历史到 V006 | FREE，DML 运行账号，无 Mock，持久 outbox。账本需完整的 V004 及授权 |
+| MySQL 无 Redis | V006 全部完成 | 额外核对状态表和锁表授权、任务锁记录。V006 不兼容只识别到 V005 的旧程序 |
 | 未来结构 | 尚无兼容承诺 | 当前应用拒绝未知版本；先做候选制品往返测试 |
 
 V001 是现有完整结构（含 Round2 有效预约约束），V002 仅基础角色权限、FREE 规则和模板，不含账号、课程、教练、排课或虚构门店资料。V003 增加凭据版本、私有文件、outbox 及通知唯一约束。新库不能再执行旧 booking ALTER，不能加载 `init_data.sql`。
@@ -68,7 +71,7 @@ java -Duser.timezone=Asia/Shanghai \
 ```
 
 - 新库：由独立管理员预建空库，再用 `fresh` 顺序执行。MySQL 单条 DDL 原子；V002 种子用单事务和角色编码关联，不假定角色 ID 从 1 开始；迁移工具用会话 advisory lock、版本校验和和已完成步数追踪，拒绝重复并行执行。
-- 未纳管的 Round3 旧库：通过完整只读核对后，由操作人选择 `--mode adopt-round3`。工具核对原结构的表/列及预约/通知前置条件，将 V001/V002 标记 BASELINED，仅执行 V003，保留原授权，不重放基础数据。更旧或不匹配的库先单独审核 Round2 升级，不能自动冒充 Round3。
+- 未纳管的 Round3 旧库须通过完整只读核对后再选择 `--mode adopt-round3`。工具核对原结构的表、列及预约、通知前置条件，将 V001/V002 标记 BASELINED，继续执行所选目录中从 V003 开始的后续版本。新表需另行授权。更旧或不匹配的库先单独审核 Round2 升级。
 - 重复执行：相同校验和及完成版本明确 SKIP；不同校验和停止。不得修改已执行的 V001～V003 来伪装成功。
 - 中断：默认拒绝 DIRTY。先逐条对照 SQL、information_schema 和 `schema_history.applied_steps` 确认状态。仅在操作人已确认记录步数与真实结构一致后用 `--mode resume-verified`。若 DDL 已提交但进度记录尚未提交，存在不确定窗口；必须人工审核、记录补正方案，不能盲目重试或删除历史。
 - 迁移账号权限限定在指定库。`provision` 模式由另外的账号管理员执行，示例字段见 `deploy/database-tool.properties.example`：创建 scoped runtime / migrator；遇已有同名账号安全失败，不复用未知宽权限。生产 RDS 如不支持该方式，使用平台安全渠道创建普通账号并显式授权、核对 SHOW GRANTS。
@@ -76,6 +79,8 @@ java -Duser.timezone=Asia/Shanghai \
 - `--mode bootstrap` 仅空后台账号表可用，用户名/姓名读受保护配置，口令由 stdin/控制台隐藏输入；至少 14 字符、最多 72 字节，BCrypt 12。已有账号就拒绝，不自动重置。
 
 ## 部署后检查与 Redis
+
+以下 Redis 库存检查仅适用于默认模式。无 Redis 模式直接核对数据库内的排课占位数、预约明细与容量。
 
 1. 仍停写时启动一个新后端，核对结构历史、最小权限、会话严格 SQL 模式、会话 +08:00、JVM/容器 Asia/Shanghai、无 Mock、FREE、私有 OSS、关闭的渠道。交付镜像拒绝 dev/test 等 profile；原始 jar 离线工具不受该镜像开关影响。
 2. 内网分别检查 liveness 和 readiness，外网不可访问 actuator。复查只读异常计数及权限差异。

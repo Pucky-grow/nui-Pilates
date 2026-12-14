@@ -107,8 +107,7 @@ class StudioBookingFees {
                     """, operatorId) == null) throw invalid("请选择教练、前台或店长账号");
             db.update("""
                     INSERT INTO studio_late_fee_grant(operator_id,enabled,changed_by,changed_at) VALUES(?,?,?,?)
-                    ON DUPLICATE KEY UPDATE enabled=?,changed_by=?,changed_at=?
-                    """, operatorId, input.enabled() ? 1 : 0, admin, StudioTime.now(),
+                    """ + db.onConflictUpdate("operator_id") + "enabled=?,changed_by=?,changed_at=?", operatorId, input.enabled() ? 1 : 0, admin, StudioTime.now(),
                     input.enabled() ? 1 : 0, admin, StudioTime.now());
             db.audit(admin, "LATE_FEE_GRANT", operatorId, input);
             return operatorId;
@@ -147,9 +146,9 @@ class StudioBookingFees {
                 JOIN course_schedule cs ON cs.id=t.schedule_id AND cs.deleted=0
                 JOIN member m ON m.id=t.member_id AND m.deleted=0 JOIN `user` u ON u.id=m.user_id AND u.deleted=0
                 WHERE t.booking_id<? AND t.state IN ('ELIGIBLE','WAITING_BALANCE','WAIVED','POSTED','REVERSED')
-                    AND (? IS NULL OR cs.coach_id=?)
+                    AND (?=1 OR cs.coach_id=?)
                 ORDER BY t.booking_id DESC LIMIT 30
-                """, StudioTime.now(), before, coachId, coachId);
+                """, StudioTime.now(), before, coachId == null ? 1 : 0, coachId);
     }
 
     List<Map<String, Object>> memberCases(long memberId, long before) {

@@ -178,7 +178,7 @@ public class PackageService {
      * 发放课包: 依赖 user_package(order_id, package_id) 唯一索引保证幂等,
      * 重复发放(重复回调)直接命中唯一键冲突, 由调用方按幂等成功处理.
      */
-    @Transactional(propagation = Propagation.REQUIRED, rollbackFor = Exception.class)
+    @Transactional(propagation = Propagation.NESTED, rollbackFor = Exception.class)
     public UserPackageEntity grant(Long userId, Long orderId, PackageEntity pkg) {
         UserPackageEntity up = new UserPackageEntity();
         up.setUserId(userId);

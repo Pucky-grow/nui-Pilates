@@ -24,6 +24,10 @@ public final class DatabaseTool {
   if(permissions.stream().anyMatch(p->p.name().startsWith("GROUP_")||p.name().startsWith("OTHERS_")))throw new IllegalArgumentException("config must be 0600/0400");
   Properties settings=new Properties();try(var input=Files.newInputStream(cfg)){settings.load(input);}
   String url=settings.getProperty("url"), database=settings.getProperty("database"), expected=opts.get("--expect-server-uuid");
+  if("bootstrap-postgresql".equals(opts.get("--mode"))) {
+   bootstrapPostgres(settings, opts.get("--expect-postgres-host"));
+   return;
+  }
   if(database==null||!database.matches("[a-zA-Z][a-zA-Z0-9_]{0,63}")||expected==null||!url.startsWith("jdbc:mysql:"))throw new IllegalArgumentException("explicit MySQL database and UUID are required");
   try(Connection c=DriverManager.getConnection(url,settings.getProperty("user"),settings.getProperty("password"))) {
    if(!expected.equals(one(c,"SELECT @@server_uuid"))||!database.equals(one(c,"SELECT DATABASE()")))throw new IllegalStateException("wrong target");
@@ -96,9 +100,33 @@ public final class DatabaseTool {
   return switch (table) {
    case "schema_history" -> Set.of("SELECT");
    case "studio_wallet_entry", "studio_admin_audit" -> Set.of("SELECT", "INSERT");
-   case "private_lesson_request" -> Set.of("SELECT", "INSERT", "UPDATE");
+   case "private_lesson_request", "runtime_mutex" -> Set.of("SELECT", "INSERT", "UPDATE");
    default -> Set.of("SELECT", "INSERT", "UPDATE", "DELETE");
   };
+ }
+ // The PG schema is installed separately. This mode never runs MySQL migrations.
+ static void bootstrapPostgres(Properties settings, String expectedHost) throws Exception {
+  String url = settings.getProperty("url");
+  String database = settings.getProperty("database");
+  if (expectedHost == null || expectedHost.isBlank() || database == null || !url.startsWith("jdbc:postgresql://"))
+   throw new IllegalArgumentException("explicit PostgreSQL target required");
+  var endpoint = java.net.URI.create(url.substring("jdbc:".length()));
+  if (!expectedHost.equalsIgnoreCase(endpoint.getHost()) || !("/" + database).equals(endpoint.getPath())
+        || endpoint.getUserInfo() != null) throw new IllegalStateException("wrong endpoint");
+  try (Connection c = DriverManager.getConnection(url, settings.getProperty("user"), settings.getProperty("password"))) {
+   c.setAutoCommit(false);
+   try {
+    if (!database.equals(one(c, "SELECT current_database()")) || !"pilates".equals(one(c, "SELECT current_schema()"))
+        || !"DONE".equals(one(c, "SELECT state FROM pilates.schema_history WHERE version='P001__personal.sql'")))
+     throw new IllegalStateException("wrong target");
+    execute(c, "SET LOCAL search_path=pilates");
+    execute(c, "LOCK TABLE pilates.sys_user IN SHARE ROW EXCLUSIVE MODE NOWAIT");
+    bootstrap(c,settings);
+   } catch (Exception error) {
+    c.rollback();
+    throw error;
+   }
+  }
  }
  static void bootstrap(Connection c,Properties p)throws Exception {
   c.setAutoCommit(false);

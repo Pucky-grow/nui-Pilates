@@ -11,6 +11,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * Redis: key 用 String, value 用 JSON 序列化.
  */
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "yoyi.state.backend", havingValue = "redis", matchIfMissing = true)
 public class RedisConfig {
 
     @Bean

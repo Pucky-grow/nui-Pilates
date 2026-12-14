@@ -2,13 +2,13 @@ package com.yoyi.pilates.infra.storage;
 import com.yoyi.pilates.common.exception.BusinessException;import com.yoyi.pilates.common.result.ResultCode;
 import com.yoyi.pilates.system.security.*;import com.yoyi.pilates.coach.application.CoachStudentService;
 import lombok.RequiredArgsConstructor;import org.springframework.stereotype.Service;import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.beans.factory.annotation.Value;import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.beans.factory.annotation.Value;import com.yoyi.pilates.infra.state.ExpiringStore;
 import org.springframework.web.multipart.MultipartFile;import javax.imageio.ImageIO;import javax.crypto.Mac;import javax.crypto.spec.SecretKeySpec;
 import java.io.*;import java.nio.charset.StandardCharsets;import java.time.*;import java.util.*;
 @Service @RequiredArgsConstructor
 public class FileService {
- private final ObjectStorage storage;private final JdbcTemplate jdbc;private final StringRedisTemplate redis;private final CoachStudentService students;
+ private final ObjectStorage storage;private final com.yoyi.pilates.common.config.RuntimeBackend backend;
+    private final JdbcTemplate jdbc;private final ExpiringStore store;private final CoachStudentService students;
  @Value("${yoyi.jwt.secret}")private String signingKey;
  @Value("${yoyi.public-base-url:}")private String base;
  private static final String REF="/media/ref/";
@@ -17,9 +17,9 @@ public class FileService {
   if(!Set.of("AVATAR","BODY_RECORD","PUBLIC_ASSET").contains(purpose))bad("上传用途无效");
   boolean publicAsset=purpose.equals("PUBLIC_ASSET");String ownerType=actor.getType();long owner=actor.getId();
   if(publicAsset){boolean management=actor.isAdmin()&&(actor.hasPerm("content:manage")||actor.hasPerm("course:update")||actor.hasPerm("coach:manage"));boolean proposal=actor.isCoach()&&actor.getCoachId()!=null&&actor.hasPerm("coach:course:proposal:create");if(!management&&!proposal)deny();}
-  else if(ownerId!=null){if(!actor.isAdmin()||!actor.hasPerm("member:update"))deny();if(jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND deleted=0",Integer.class,ownerId)!=1)bad("会员不存在");ownerType="MP_USER";owner=ownerId;}
-  Long count=redis.execute(new DefaultRedisScript<>("local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],60) end;return n",Long.class),List.of("pilates:upload:rate:"+actor.getType()+":"+actor.getId()));
-  if(count==null||count>20)bad("上传频繁，请稍后重试");
+  else if(ownerId!=null){if(!actor.isAdmin()||!actor.hasPerm("member:update"))deny();if(jdbc.queryForObject(backend.identifiers("SELECT COUNT(*) FROM `user` WHERE id=? AND deleted=0"),Integer.class,ownerId)!=1)bad("会员不存在");ownerType="MP_USER";owner=ownerId;}
+  long count=store.incrementWindow("pilates:upload:rate:"+actor.getType()+":"+actor.getId(),60);
+  if(count>20)bad("上传频繁，请稍后重试");
   if(jdbc.queryForObject("SELECT COALESCE(SUM(byte_size),0) FROM file_object WHERE uploader_type=? AND uploader_id=? AND created_at>=CURRENT_DATE",Long.class,actor.getType(),actor.getId())>100L*1024*1024)bad("今日上传额度已用完");
   if(file==null||file.isEmpty()||file.getSize()>5*1024*1024)bad("图片不能为空且须小于5MB");
   String original=Objects.toString(file.getOriginalFilename(),"").toLowerCase(Locale.ROOT);String extension=original.contains(".")?original.substring(original.lastIndexOf('.')+1):"";

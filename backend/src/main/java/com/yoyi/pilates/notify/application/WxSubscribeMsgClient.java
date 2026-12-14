@@ -4,7 +4,7 @@ import com.yoyi.pilates.common.util.JsonUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.WeChatCache;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -13,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
-import java.time.Duration;
 import java.util.Map;
 
 /**
@@ -31,10 +30,9 @@ public class WxSubscribeMsgClient {
             "https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=%s&secret=%s";
     private static final String SEND_URL =
             "https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token=%s";
-    private static final String TOKEN_CACHE = "pilates:wx:access_token";
 
     private final RestTemplate restTemplate;
-    private final StringRedisTemplate redisTemplate;
+    private final WeChatCache cache;
 
     @Value("${yoyi.wx.appid:}")
     private String appid;
@@ -71,18 +69,16 @@ public class WxSubscribeMsgClient {
     }
 
     private String getAccessToken() {
-        String cached = redisTemplate.opsForValue().get(TOKEN_CACHE);
-        if (cached != null) {
-            return cached;
-        }
+        return cache.accessToken(this::requestAccessToken);
+    }
+
+    private String requestAccessToken() {
         @SuppressWarnings("unchecked")
         Map<String, Object> resp = restTemplate.getForObject(
                 String.format(TOKEN_URL, appid, secret), Map.class);
         if (resp == null || resp.get("access_token") == null) {
             throw new IllegalStateException("获取微信 access_token 失败");
         }
-        String token = (String) resp.get("access_token");
-        redisTemplate.opsForValue().set(TOKEN_CACHE, token, Duration.ofSeconds(7000));
-        return token;
+        return (String) resp.get("access_token");
     }
 }

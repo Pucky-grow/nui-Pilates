@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface CourseCategoryMapper extends BaseMapper<CourseCategoryEntity> {
+    @Insert(databaseId = "postgresql", value = """
+            INSERT INTO course_category (code, name, sort, status, deleted)
+            VALUES ('SYSTEM_GENERAL', '通用', 0, 'ACTIVE', 0)
+            ON CONFLICT (code) DO UPDATE SET status = 'ACTIVE', deleted = 0
+            """)
     @Insert("""
             INSERT INTO course_category (code, name, sort, status, deleted)
             VALUES ('SYSTEM_GENERAL', '通用', 0, 'ACTIVE', 0)

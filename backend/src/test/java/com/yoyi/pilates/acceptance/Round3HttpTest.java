@@ -25,16 +25,19 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Two independent Spring HTTP instances / connection pools / Redisson clients, one owned MySQL and Redis. */
+/** Two independent Spring HTTP instances and connection pools sharing the isolated state backend. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
-@EnabledIfEnvironmentVariable(named="PILATES_TEST_MYSQL_URL",matches=".+")
+@org.junit.jupiter.api.condition.EnabledIf("isolatedDatabase")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class Round3HttpTest extends BookingFixture {
+    static boolean isolatedDatabase() {
+        return System.getenv("PILATES_TEST_MYSQL_URL") != null || System.getenv("PILATES_TEST_POSTGRES_URL") != null;
+    }
     @LocalServerPort int port;
     @Autowired SysUserMapper accounts; @Autowired SysRoleMapper roles;
     @Autowired SysUserRoleMapper accountRoles; @Autowired SysPermissionMapper permissions;
     @Autowired SysRolePermissionMapper mappings; @Autowired PasswordEncoder encoder;
-    @Autowired JwtService jwt; @Autowired ObjectMapper json; @Autowired StockService stock;
+    @Autowired JwtService jwt; @Autowired ObjectMapper json;
     static ServletWebServerApplicationContext second;
     static int freePort(){try(var s=new java.net.ServerSocket(0,0,java.net.InetAddress.getLoopbackAddress())){return s.getLocalPort();}catch(java.io.IOException e){throw new RuntimeException(e);}}
     static final int VITE_PORT=freePort(), HTTPS_PORT=freePort();
@@ -53,7 +56,7 @@ class Round3HttpTest extends BookingFixture {
         request.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
         var response=client.send(request.build(),HttpResponse.BodyHandlers.ofString());assertEquals(200,response.statusCode());return json.readTree(response.body());
     }
-    String member(Long id){String token=jwt.createToken(id,"MP_USER");redis.opsForValue().set(RedisKeys.loginToken(token),id.toString());return token;}
+    String member(Long id){String token=jwt.createToken(id,"MP_USER");runtimeState.put(RedisKeys.loginToken(token),id.toString(),java.time.Duration.ofHours(1));return token;}
     record Account(String username,String password,String token,Long roleId,Long userId) {}
     Account account(String role) throws Exception {
         String username="round3_"+role.toLowerCase(),password=UUID.randomUUID().toString();
@@ -71,7 +74,7 @@ class Round3HttpTest extends BookingFixture {
     }
     Map<String,Object> schedule(int hour,int capacity){var s=schedules.selectById(scheduleId);return Map.of("courseId",courseId,"coachId",coachId,"classroomId",roomId,"courseDate",s.getCourseDate().toString(),"startTime",String.format("%02d:00:00",hour),"endTime",String.format("%02d:00:00",hour+1),"maxCapacity",capacity);}
     @Test @Order(1) void actualLoginFourRolesAndRevenueBoundary() throws Exception {
-        new JdbcTemplate(dataSource).update("INSERT INTO `order`(order_no,user_id,order_type,total_amount,pay_amount,status) VALUES('round3-history-order',?,'PACKAGE',123,123,'PAID')",userId);
+        new JdbcTemplate(dataSource).update(backend.identifiers("INSERT INTO `order`(order_no,user_id,order_type,total_amount,pay_amount,status) VALUES('round3-history-order',?,'PACKAGE',123,123,'PAID')"),userId);
         for(String role:List.of("ADMIN","STORE_MANAGER","STAFF","COACH")){
             var actor=account(role);var stats=call(secondPort(),"GET","/api/admin/statistics/dashboard",actor.token(),null);assertEquals(0,stats.path("code").asInt());
             boolean finance=role.equals("ADMIN")||role.equals("STORE_MANAGER");assertEquals(finance,stats.path("data").has("todayRevenue"));assertEquals(finance,stats.path("data").has("monthRevenue"));
@@ -84,15 +87,23 @@ class Round3HttpTest extends BookingFixture {
     @Test @Order(2) void revokedPermissionAndDisabledRoleRejectOnBothInstancesWithoutCacheEviction() throws Exception {
         var actor=account("STORE_MANAGER");assertEquals(0,call(port,"GET","/api/admin/schedules/options",actor.token(),null).path("code").asInt());
         // Even pre-Round3 stale Redis grants cannot re-authorize the next request.
-        redis.opsForValue().set("pilates:rbac:perms:"+actor.userId(),"schedule:create,schedule:view");redis.opsForValue().set("pilates:rbac:roles:"+actor.userId(),"STORE_MANAGER");
+        if (redis != null) {
+            redis.opsForValue().set("pilates:rbac:perms:"+actor.userId(),"schedule:create,schedule:view");
+            redis.opsForValue().set("pilates:rbac:roles:"+actor.userId(),"STORE_MANAGER");
+        }
         var jdbc=new JdbcTemplate(dataSource);jdbc.update("DELETE FROM sys_role_permission WHERE role_id=? AND permission_id IN (SELECT id FROM sys_permission WHERE code='schedule:create')",actor.roleId());
         for(int p:List.of(port,secondPort()))assertEquals(40300,call(p,"POST","/api/admin/schedules",actor.token(),schedule(12,8)).path("code").asInt());
         jdbc.update("UPDATE sys_role SET status='DISABLED' WHERE id=?",actor.roleId());
         for(int p:List.of(port,secondPort()))assertEquals(40300,call(p,"GET","/api/admin/schedules/options",actor.token(),null).path("code").asInt());
     }
+    void assertFullSchedule() {
+        var row = schedules.selectById(scheduleId);
+        assertEquals(row.getMaxCapacity(), row.getBookedCount());
+        if (redis != null) assertEquals("0",redis.opsForValue().get(RedisKeys.stock(scheduleId)));
+    }
     @Test @Order(3) void hundredRealHttpMembersAcrossTwoInstancesCannotExceedEight() throws Exception {
         var work=new ArrayList<Runnable>();for(int i=0;i<100;i++){String t=member(newUser());int p=i%2==0?port:secondPort();work.add(()->{try{var r=call(p,"POST","/api/bookings",t,Map.of("scheduleId",scheduleId));if(r.path("code").asInt()!=0)throw new com.yoyi.pilates.common.exception.BusinessException(r.path("code").asInt(),r.path("message").asText());}catch(RuntimeException e){throw e;}catch(Exception e){throw new RuntimeException(e);}});}
-        assertEquals(8,parallel(work));assertEquals(8,schedules.selectById(scheduleId).getBookedCount());assertEquals(8,bookingMapper.selectCount(null));assertEquals("0",redis.opsForValue().get(RedisKeys.stock(scheduleId)));
+        assertEquals(8,parallel(work));assertEquals(8,schedules.selectById(scheduleId).getBookedCount());assertEquals(8,bookingMapper.selectCount(null));assertFullSchedule();
     }
     @Test @Order(4) void sameMemberRebooksAndDailyLimitAcrossInstances() throws Exception {
         String t=member(userId);Long old=call(port,"POST","/api/bookings",t,Map.of("scheduleId",scheduleId)).path("data").path("bookingId").asLong();assertEquals(0,call(secondPort(),"DELETE","/api/bookings/"+old,t,null).path("code").asInt());
@@ -109,17 +120,26 @@ class Round3HttpTest extends BookingFixture {
         assertEquals(8,schedules.selectById(scheduleId).getMaxCapacity());
         assertEquals(0,call(port,"PUT","/api/admin/schedules/"+scheduleId,manager.token(),schedule(10,10)).path("code").asInt());
         for(int i=schedules.selectById(scheduleId).getBookedCount();i<10;i++)httpBook(secondPort(),member(newUser()),scheduleId);
-        assertEquals("0",redis.opsForValue().get(RedisKeys.stock(scheduleId)));
+        assertFullSchedule();
         assertEquals(0,call(secondPort(),"POST","/api/admin/schedules/"+scheduleId+"/cancel",manager.token(),null).path("code").asInt());
-        assertEquals(0,schedules.selectById(scheduleId).getBookedCount());assertNull(redis.opsForValue().get(RedisKeys.stock(scheduleId)));
+        assertEquals(0,schedules.selectById(scheduleId).getBookedCount());
+        if (redis != null) assertNull(redis.opsForValue().get(RedisKeys.stock(scheduleId)));
         assertNotEquals(0,call(port,"POST","/api/bookings",member,Map.of("scheduleId",scheduleId)).path("code").asInt());
         assertNotEquals(0,call(port,"POST","/api/attendance/check-in?scheduleId="+scheduleId,member,null).path("code").asInt());
     }
     @Test @Order(6) void secondInstanceRestartReadsCommittedHistoryAndRebuildsRedis() throws Exception {
         Long old=bookings.book(userId,scheduleId,null,null);bookings.cancel(userId,old);Long current=bookings.book(userId,scheduleId,null,null);String t=member(userId);
-        second.close();redis.delete(RedisKeys.stock(scheduleId));second=start();
+        second.close();
+        if (redis != null) redis.delete(RedisKeys.stock(scheduleId));
+        second=start();
         assertEquals("BOOKED",call(secondPort(),"GET","/api/bookings/"+current,t,null).path("data").path("status").asText());
-        second.getBean(StockService.class).reconcileAll();assertEquals("7",redis.opsForValue().get(RedisKeys.stock(scheduleId)));
+        if (redis != null) {
+            second.getBean(StockService.class).reconcileAll();
+            assertEquals("7",redis.opsForValue().get(RedisKeys.stock(scheduleId)));
+        } else {
+            assertTrue(second.getBeansOfType(StockService.class).isEmpty());
+            assertEquals(1, schedules.selectById(scheduleId).getBookedCount());
+        }
         openCheckin();
         var admin=account("ADMIN");
         var ticket=call(port,"POST","/api/coach-end/schedules/"+scheduleId+"/attendance-code",admin.token(),null);
@@ -153,7 +173,7 @@ class Round3HttpTest extends BookingFixture {
         // This is explicitly a development mock login, not proof of real WeChat authentication.
         assertEquals(0,call(port,"GET","/api/my/packages",t,null).path("data").size());
         Long old=null;for(int i=0;i<3;i++){var response=call(i%2==0?port:secondPort(),"POST","/api/bookings",t,Map.of("scheduleId",scheduleId));assertEquals(0,response.path("code").asInt());Long id=response.path("data").path("bookingId").asLong();if(old!=null)assertNotEquals(old,id);if(i<2)assertEquals(0,call(port,"DELETE","/api/bookings/"+id,t,null).path("code").asInt());old=id;}
-        assertEquals(0,new JdbcTemplate(dataSource).queryForObject("SELECT COUNT(*) FROM `order`",Integer.class));assertEquals(1,schedules.selectById(scheduleId).getBookedCount());
+        assertEquals(0,new JdbcTemplate(dataSource).queryForObject(backend.identifiers("SELECT COUNT(*) FROM `order`"),Integer.class));assertEquals(1,schedules.selectById(scheduleId).getBookedCount());
         assertEquals(40300,call(port,"POST","/api/auth/phone/send-code",t,Map.of("phone","13000000000")).path("code").asInt());
         assertEquals(40300,call(secondPort(),"POST","/api/orders",t,Map.of("packageId",1)).path("code").asInt());
     }

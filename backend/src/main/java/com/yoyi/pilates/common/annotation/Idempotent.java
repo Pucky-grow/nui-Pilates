@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 幂等提交注解: 方法执行前在 Redis SETNX 占位, 重复请求直接拒绝.
+ * 幂等提交注解: 方法执行前原子占位, 重复请求直接拒绝.
  *
  * <p>key 支持 SpEL, 如 "#userId + ':' + #scheduleId".</p>
  */

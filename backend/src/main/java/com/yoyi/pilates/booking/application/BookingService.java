@@ -6,7 +6,6 @@ import com.yoyi.pilates.booking.infrastructure.entity.AttendanceEntity;
 import com.yoyi.pilates.booking.infrastructure.entity.BookingEntity;
 import com.yoyi.pilates.booking.infrastructure.mapper.AttendanceMapper;
 import com.yoyi.pilates.booking.infrastructure.mapper.BookingMapper;
-import com.yoyi.pilates.common.constant.RedisKeys;
 import com.yoyi.pilates.common.exception.BusinessException;
 import com.yoyi.pilates.common.result.ResultCode;
 import com.yoyi.pilates.common.util.NoGenerator;
@@ -26,8 +25,6 @@ import com.yoyi.pilates.user.infrastructure.entity.UserEntity;
 import com.yoyi.pilates.user.infrastructure.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,11 +54,9 @@ public class BookingService {
     private final CourseQueryService courseQueryService;
     private final PackageService packageService;
     private final BookingTxService bookingTxService;
-    private final StockService stockService;
     private final SystemConfigService configService;
     private final UserMapper userMapper;
     private final MemberMapper memberMapper;
-    private final RedissonClient redissonClient;
     private final EventPublisher eventPublisher;
     private final com.yoyi.pilates.ledger.StudioCancellationCapture studioCancellation;
 

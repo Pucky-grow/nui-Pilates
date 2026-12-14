@@ -40,6 +40,7 @@ public class StatsService {
     private final UserMapper userMapper;
     private final CourseScheduleMapper scheduleMapper;
     private final CourseMapper courseMapper;
+    private final com.yoyi.pilates.common.config.RuntimeBackend backend;
     private final JdbcTemplate jdbc;
 
     /** 看板总览 */
@@ -224,7 +225,7 @@ public class StatsService {
                        COALESCE(SUM(amount_fen), 0) AS total_fen
                 FROM (%s) AS transactions
                 WHERE business_at < ?
-                """.formatted(transactions), (rs, row) -> Map.of(
+                """.formatted(backend.identifiers(transactions)), (rs, row) -> Map.of(
                 "today", rs.getBigDecimal("today_fen").movePointLeft(2),
                 "week", rs.getBigDecimal("week_fen").movePointLeft(2),
                 "month", rs.getBigDecimal("month_fen").movePointLeft(2),

@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * JWT 签发与解析. 仅存放身份信息(uid/type), 权限每次请求实时加载;
- * 登录态吊销依赖 Redis 登录标记(见 JwtAuthenticationFilter).
+ * 登录态吊销依赖 可吊销的登录标记(见 JwtAuthenticationFilter).
  */
 @Component
 public class JwtService {
@@ -47,6 +47,7 @@ public class JwtService {
         claims.put("av",authVersion==null?0:authVersion);
         return Jwts.builder()
                 .claims(claims)
+                .id(java.util.UUID.randomUUID().toString())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + ttl))
                 .signWith(key)

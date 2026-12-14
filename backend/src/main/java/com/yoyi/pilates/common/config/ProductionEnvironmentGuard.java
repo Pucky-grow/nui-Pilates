@@ -5,17 +5,23 @@ import java.util.*;
 /** Runs after config loading and before any bean/data connection; errors never echo values. */
 public final class ProductionEnvironmentGuard implements EnvironmentPostProcessor,Ordered {
  public int getOrder(){return Ordered.LOWEST_PRECEDENCE;}
- public void postProcessEnvironment(ConfigurableEnvironment env,SpringApplication app){validate(env);}
+ public void postProcessEnvironment(ConfigurableEnvironment env,SpringApplication app){RuntimeBackend.configure(env);validate(env);}
  public static void validate(ConfigurableEnvironment env){
+  boolean sqlState=RuntimeBackend.sqlState(env);
   Set<String> profiles=new HashSet<>(Arrays.asList(env.getActiveProfiles()));
   if(Boolean.getBoolean("pilates.production.artifact") && (profiles.size()!=1 || (!profiles.contains("prod")&&!profiles.contains("staging"))))fail("production artifact profile");
   if(!profiles.contains("prod")&&!profiles.contains("staging"))return;
   CloudrunPrivateMysqlPolicy.validate(env);
+  if (RuntimeBackend.postgres(env)) {
+   if (CloudrunPrivateMysqlPolicy.enabled(env) || !env.getProperty("spring.datasource.url","").startsWith("jdbc:postgresql://"))
+    fail("PostgreSQL target");
+  }
   if(profiles.stream().anyMatch(p->!Set.of("prod","staging").contains(p))||profiles.size()!=1)fail("profile");
   String jwt=env.getProperty("yoyi.jwt.secret","");if(jwt.length()<48||jwt.toLowerCase(Locale.ROOT).matches(".*(please.change|dev.secret|example|changeme).*"))fail("JWT");
   for(String key:List.of("yoyi.wx.mock-login","yoyi.pay.mock-enabled","yoyi.pay.initiation-enabled","yoyi.pay.refund-enabled","yoyi.sms.mock-enabled","yoyi.sales.package-enabled","yoyi.wx.subscribe-enabled"))if(env.getProperty(key,Boolean.class,false))fail(key);
   if(!"outbox".equals(env.getProperty("yoyi.mq.type")))fail("event delivery");
-  for(String key:List.of("spring.datasource.username","spring.datasource.password","spring.data.redis.password"))if(env.getProperty(key,"").isBlank())fail("credentials");
+  if(!sqlState && env.getProperty("spring.data.redis.password","").isBlank())fail("credentials");
+  for(String key:List.of("spring.datasource.username","spring.datasource.password"))if(env.getProperty(key,"").isBlank())fail("credentials");
   if("root".equalsIgnoreCase(env.getProperty("spring.datasource.username")))fail("database root");
   if(!"never".equals(env.getProperty("spring.sql.init.mode")))fail("SQL initialization");
   if(env.getProperty("yoyi.wx.login-enabled",Boolean.class,true))for(String key:List.of("yoyi.wx.appid","yoyi.wx.secret"))if(env.getProperty(key,"").isBlank())fail("WeChat login credentials");

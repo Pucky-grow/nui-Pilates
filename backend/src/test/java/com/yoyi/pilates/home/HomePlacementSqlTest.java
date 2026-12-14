@@ -16,7 +16,8 @@ class HomePlacementSqlTest {
             String key = hot ? "course_id" : "coach_id";
             String property = hot ? "courseId" : "coachId";
             var method = Arrays.stream(mapper.getMethods()).filter(m -> m.getName().equals("savePlacement")).findFirst().orElseThrow();
-            String original = method.getAnnotation(Insert.class).value()[0];
+            String original = Arrays.stream(method.getAnnotationsByType(Insert.class))
+                    .filter(insert -> insert.databaseId().isEmpty()).findFirst().orElseThrow().value()[0];
             var names = new ArrayList<String>();
             var matches = java.util.regex.Pattern.compile("#\\{(\\w+)\\}").matcher(original);
             while (matches.find()) names.add(matches.group(1));

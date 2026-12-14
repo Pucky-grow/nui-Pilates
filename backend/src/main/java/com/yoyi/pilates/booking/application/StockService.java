@@ -15,6 +15,7 @@ import org.redisson.api.RLock;
 @Service
 @RequiredArgsConstructor
 @lombok.extern.slf4j.Slf4j
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "yoyi.state.backend", havingValue = "redis", matchIfMissing = true)
 public class StockService {
 
     private final StringRedisTemplate redisTemplate;

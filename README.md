@@ -37,8 +37,7 @@ macOS 本地运行器为当前仓库路径创建独立的 MySQL 和 Redis，API 
 ## 验证
 
 ```bash
-python3 scripts/test-isolated.py \
-  '-Dtest=*,!ProductionServiceTest#schedulerVisitsBeyondFirstTwoHundredAndFiveHundredRows+timeoutOrderBatchContinuesBeyondFailedRowAndRollsBackThatOrder'
+python3 scripts/test-isolated.py --package
 node --test frontend/miniprogram/tests/*.test.cjs
 node scripts/check-miniapp.cjs
 python3 scripts/check-admin-templates.py --scope all
@@ -46,13 +45,15 @@ npm --prefix frontend/admin run build
 python3 scripts/production/secret-scan.py
 ```
 
-H2 隔离测试需要本机 Redis 和已缓存的 Maven 依赖。上面的筛选排除了两项使用 `DATE_SUB` 的 MySQL 用例。可用 `python3 scripts/round3/accept.py --mysql-bin /PATH/TO/MYSQL_8_0_46/bin --tests ProductionServiceTest --skip-processes` 在隔离 MySQL 中运行该组用例。
+H2 隔离测试需要本机 Redis 和已缓存的 Maven 依赖。首次下载依赖可附加 `--online`。无 Redis 模式使用独立的临时数据库测试，命令见[个人版适配与验证](docs/CLOUDBASE-PERSONAL.md)。
 
 原生模板检查使用微信开发者工具附带的编译器。开发者工具交互和真机验收项目见[微信验收清单](docs/WECHAT-STAGING-CHECKLIST.md)。
 
 ## 数据库与部署
 
-`database/schema.sql` 和 `database/init_data.sql` 用于本地演示。生产初始化与升级使用 `database/production/` 下的 V001 至 V005，由离线工具按需执行。V005 的私教申请表保留，会员可预约门店已排好的私教场次。首个管理员也由离线工具创建。见[初始化、升级与恢复手册](docs/PRODUCTION-UPGRADE-RUNBOOK.md)。
+默认沿用 MySQL + Redis。现有 V005 环境无需改库。新建 CloudBase 个人版可选择 PostgreSQL 模式，也可在独立 MySQL 8 环境使用无 Redis 模式。切换前请阅读[个人版适配与验证](docs/CLOUDBASE-PERSONAL.md)，应用不会自动迁移业务数据。
+
+`database/schema.sql` 和 `database/init_data.sql` 用于本地演示。MySQL 离线升级目录 `database/production/` 包含 V001 至 V006。V005 的私教申请表保留，V006 新增无 Redis 模式使用的状态表和锁表。旧版应用可能拒绝 V006，执行离线升级前请核对目标版本。见[初始化、升级与恢复手册](docs/PRODUCTION-UPGRADE-RUNBOOK.md)。
 
 ```bash
 docker build -f deploy/Dockerfile.server backend

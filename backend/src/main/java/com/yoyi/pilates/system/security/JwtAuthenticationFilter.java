@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.ExpiringStore;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,7 +22,7 @@ import java.util.Collections;
  * JWT 认证过滤器:
  * 1. 解析 Authorization: Bearer {token}
  * 2. 校验 JWT 签名与过期
- * 3. 校验 Redis 登录标记(支持登出吊销)
+ * 3. 校验 登录标记(支持登出吊销)
  * 4. 经 LoginUserLoader 加载角色/权限, 写入 SecurityContext
  */
 @Component
@@ -32,14 +32,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String PREFIX = "Bearer ";
 
     private final JwtService jwtService;
-    private final StringRedisTemplate redisTemplate;
+    private final ExpiringStore store;
     private final ObjectProvider<LoginUserLoader> loaderProvider;
 
     public JwtAuthenticationFilter(JwtService jwtService,
-                                   StringRedisTemplate redisTemplate,
+                                   ExpiringStore store,
                                    ObjectProvider<LoginUserLoader> loaderProvider) {
         this.jwtService = jwtService;
-        this.redisTemplate = redisTemplate;
+        this.store = store;
         this.loaderProvider = loaderProvider;
     }
 
@@ -50,7 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.isNotBlank(header) && header.startsWith(PREFIX)) {
             String token = header.substring(PREFIX.length());
             Claims claims = jwtService.parse(token);
-            if (claims != null && Boolean.TRUE.equals(redisTemplate.hasKey(RedisKeys.loginToken(token)))) {
+            if (claims != null && store.get(RedisKeys.loginToken(token)) != null) {
                 Long uid = claims.get("uid", Long.class);
                 String type = claims.get("type", String.class);
                 LoginUserLoader loader = loaderProvider.getIfAvailable();

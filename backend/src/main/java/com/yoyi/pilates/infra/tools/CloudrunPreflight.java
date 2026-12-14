@@ -2,6 +2,7 @@ package com.yoyi.pilates.infra.tools;
 
 import com.sun.net.httpserver.HttpServer;
 import com.yoyi.pilates.common.config.CloudrunPrivateMysqlPolicy;
+import com.yoyi.pilates.common.config.ProductionDatabaseGuard;
 import com.yoyi.pilates.infra.storage.CosObjectStorage;
 import com.yoyi.pilates.ledger.StudioLedgerAccess;
 import java.net.InetSocketAddress;
@@ -85,9 +86,9 @@ public final class CloudrunPreflight {
                     || !one(connection, "SELECT @@session.sql_mode").matches(".*STRICT_(TRANS|ALL)_TABLES.*")) throw new IllegalStateException();
             if (!"0".equals(one(connection, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE' AND (engine<>'InnoDB' OR table_collation NOT LIKE 'utf8mb4%')"))) throw new IllegalStateException();
             if (!"1".equals(one(connection, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_user' AND column_name='auth_version'"))) throw new IllegalStateException();
-            String[] names = {"V001__structure.sql", "V002__base.sql", "V003__delivery.sql", StudioLedgerAccess.MIGRATION};
-            String[] hashes = {"5131773b57da5f67bed85972b6767c70b65f178c2e12919b5eb67d33a2a01346", "182dc86bc23c0e95ffa984000deece015a64b96d9c418feb2171da1d4ff43b76", "ea579d8b6c1385e14020f4c6eaa96e5cd502727da574d1e1cf25b4f71c84ea4e", StudioLedgerAccess.MIGRATION_SHA256};
-            int[] steps = {55, 24, 5, StudioLedgerAccess.MIGRATION_STEPS};
+            String[] names = {"V001__structure.sql", "V002__base.sql", "V003__delivery.sql", StudioLedgerAccess.MIGRATION, "V005__private_lesson_request.sql", ProductionDatabaseGuard.RUNTIME_MIGRATION};
+            String[] hashes = {"5131773b57da5f67bed85972b6767c70b65f178c2e12919b5eb67d33a2a01346", "182dc86bc23c0e95ffa984000deece015a64b96d9c418feb2171da1d4ff43b76", "ea579d8b6c1385e14020f4c6eaa96e5cd502727da574d1e1cf25b4f71c84ea4e", StudioLedgerAccess.MIGRATION_SHA256, "f7fc5a222976e58caa092f71bc133c5d12bf73a10d17664491f50f4f017f6afe", ProductionDatabaseGuard.RUNTIME_SHA256};
+            int[] steps = {55, 24, 5, StudioLedgerAccess.MIGRATION_STEPS, 1, 3};
             int applied = 0;
             try (var query = connection.createStatement(); var rows = query.executeQuery("SELECT version,checksum,state,applied_steps,total_steps FROM schema_history ORDER BY version")) {
                 while (rows.next()) {
@@ -98,9 +99,9 @@ public final class CloudrunPreflight {
                     }
                 }
             }
-            boolean ledger = applied == names.length;
+            boolean ledger = applied >= 4;
             if (applied < 3 || (!ledger && "true".equalsIgnoreCase(env.get("STUDIO_LEDGER_ENABLED")))) throw new IllegalStateException();
-            int tableCount = 58 + (ledger ? StudioLedgerAccess.TABLES_ADDED : 0);
+            int tableCount = 58 + (ledger ? StudioLedgerAccess.TABLES_ADDED : 0) + (applied >= 5 ? 1 : 0) + (applied >= 6 ? 2 : 0);
             if (!Integer.toString(tableCount).equals(one(connection, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'"))) throw new IllegalStateException();
             if (ledger && !"YES".equals(one(connection, "SELECT is_nullable FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user' AND column_name='openid'"))) throw new IllegalStateException();
             if (!"FREE".equals(one(connection, "SELECT config_value FROM system_config WHERE config_key='booking.paymentMode' AND deleted=0"))) throw new IllegalStateException();

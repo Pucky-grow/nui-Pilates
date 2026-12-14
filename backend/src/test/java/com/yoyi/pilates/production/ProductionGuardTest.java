@@ -25,6 +25,22 @@ class ProductionGuardTest {
   }finally{if(zone==null)System.clearProperty("user.timezone");else System.setProperty("user.timezone",zone);}
  }
  @Test void productionGuardRejectsMocksRootDefaultSecretsMixedProfilesAndEnabledUnconfiguredChannels(){String zone=System.getProperty("user.timezone");try{System.setProperty("user.timezone","Asia/Shanghai");ProductionEnvironmentGuard.validate(valid());for(String key:new String[]{"yoyi.wx.mock-login","yoyi.pay.mock-enabled","yoyi.sms.mock-enabled","yoyi.sales.package-enabled","yoyi.wx.subscribe-enabled","yoyi.wx.login-enabled"})assertThrows(IllegalStateException.class,()->ProductionEnvironmentGuard.validate(valid().withProperty(key,"true")));assertThrows(IllegalStateException.class,()->ProductionEnvironmentGuard.validate(valid().withProperty("spring.datasource.username","root")));assertThrows(IllegalStateException.class,()->ProductionEnvironmentGuard.validate(valid().withProperty("yoyi.jwt.secret","yoyi-pilates-dev-secret-key-please-change-in-prod-0123456789abcdef")));var mixed=valid();mixed.setActiveProfiles("staging","dev");assertThrows(IllegalStateException.class,()->ProductionEnvironmentGuard.validate(mixed));}finally{if(zone==null)System.clearProperty("user.timezone");else System.setProperty("user.timezone",zone);}}
+ @Test void redisIsRequiredUnlessMysqlStateIsExplicitlySelected() {
+  String zone=System.getProperty("user.timezone");
+  try {
+   System.setProperty("user.timezone","Asia/Shanghai");
+   var env = valid().withProperty("spring.data.redis.password","");
+   assertThrows(IllegalStateException.class, () -> ProductionEnvironmentGuard.validate(env));
+   env.setProperty("yoyi.state.backend","mysq1");
+   assertThrows(IllegalStateException.class, () -> ProductionEnvironmentGuard.validate(env));
+   env.setProperty("yoyi.state.backend","mysql");
+   assertDoesNotThrow(() -> ProductionEnvironmentGuard.validate(env));
+   env.setProperty("spring.datasource.password","");
+   assertThrows(IllegalStateException.class, () -> ProductionEnvironmentGuard.validate(env));
+  } finally {
+   if(zone==null) System.clearProperty("user.timezone"); else System.setProperty("user.timezone",zone);
+  }
+ }
  @Test void forwardedHeadersAreIgnoredExceptAnExplicitTrustedPeer(){
   var request=new MockHttpServletRequest();request.setRemoteAddr("203.0.113.20");request.addHeader("X-Real-IP","198.51.100.11");request.addHeader("X-Forwarded-For","198.51.100.12");IpUtils.configureTrustedProxies("");assertEquals("203.0.113.20",IpUtils.getClientIp(request));IpUtils.configureTrustedProxies("203.0.113.20/32");assertEquals("198.51.100.11",IpUtils.getClientIp(request));IpUtils.configureTrustedProxies("");
  }

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.WeChatCache;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -41,7 +42,7 @@ class WxMpClientTest {
         http = mock(RestTemplate.class);
         redis = mock(StringRedisTemplate.class);
         var env = new MockEnvironment(); env.setActiveProfiles("staging");
-        client = new WxMpClient(http, redis, new DevelopmentCapabilities(env));
+        client = new WxMpClient(http, new WeChatCache(java.util.Optional.of(redis)), new DevelopmentCapabilities(env));
         ReflectionTestUtils.setField(client, "appid", "synthetic-app");
         ReflectionTestUtils.setField(client, "secret", PRIVATE);
     }
@@ -124,7 +125,7 @@ class WxMpClientTest {
                             org.springframework.http.MediaType.parseMediaType(mime)));
             @SuppressWarnings("unchecked") ValueOperations<String, String> values = mock(ValueOperations.class);
             when(redis.opsForValue()).thenReturn(values);
-            var actualClient = new WxMpClient(actualHttp, redis, new DevelopmentCapabilities(new MockEnvironment()));
+            var actualClient = new WxMpClient(actualHttp, new WeChatCache(java.util.Optional.of(redis)), new DevelopmentCapabilities(new MockEnvironment()));
             ReflectionTestUtils.setField(actualClient, "appid", "synthetic-app");
             ReflectionTestUtils.setField(actualClient, "secret", PRIVATE);
             assertEquals("synthetic-member", actualClient.code2session("synthetic-code").getOpenid());

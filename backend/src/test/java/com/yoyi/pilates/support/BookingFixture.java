@@ -13,7 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.jdbc.Sql;
+import com.yoyi.pilates.infra.state.ExpiringStore;
+import com.yoyi.pilates.infra.state.SqlExpiringStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.*;
@@ -36,28 +37,57 @@ public abstract class BookingFixture {
     @Autowired protected CourseCoachMapper qualifications;
     @Autowired protected UserMapper users;
     @Autowired protected SystemConfigService config;
-    @Autowired protected StringRedisTemplate redis;
+    @Autowired(required = false) protected StringRedisTemplate redis;
+    @Autowired protected ExpiringStore runtimeState;
+    @Autowired protected com.yoyi.pilates.common.config.RuntimeBackend backend;
     protected Long userId, courseId, coachId, roomId, scheduleId;
     private final java.util.List<java.util.Map<String,Object>> concurrentRuns = new java.util.ArrayList<>();
 
     @Autowired protected javax.sql.DataSource dataSource;
     @BeforeEach void fixture() throws Exception {
         try (var connection = dataSource.getConnection()) {
-            boolean mysql = connection.getMetaData().getDatabaseProductName().equals("MySQL");
-            if (mysql && (System.getenv("PILATES_TEST_MYSQL_URL") == null || !connection.getMetaData().getURL().equals(System.getenv("PILATES_TEST_MYSQL_URL"))))
-                throw new IllegalStateException("MySQL tests require the owned isolated runner URL");
-            new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(new org.springframework.core.io.ClassPathResource(mysql ? "reset-mysql.sql" : "reset-h2.sql")).execute(dataSource);
+            String product = connection.getMetaData().getDatabaseProductName();
+            String url = connection.getMetaData().getURL();
+            if (product.equals("PostgreSQL")) {
+                if (!backend.postgres() || !url.equals(System.getenv("PILATES_TEST_POSTGRES_URL"))
+                        || !url.startsWith("jdbc:postgresql://127.0.0.1:") || !"personal_fixture".equals(connection.getCatalog())
+                        || !"pilates".equals(connection.getSchema())) {
+                    throw new IllegalStateException("PostgreSQL tests require the owned isolated runner database");
+                }
+                try (var statement = connection.createStatement()) {
+                    statement.execute("""
+                            DO $$ DECLARE t record; BEGIN
+                              FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='pilates'
+                                   AND tablename NOT IN ('schema_history','runtime_mutex') LOOP
+                                EXECUTE format('TRUNCATE pilates.%I RESTART IDENTITY',t.tablename);
+                              END LOOP;
+                            END $$;
+                            """);
+                }
+            } else {
+                boolean mysql = product.equals("MySQL");
+                if ((mysql && !url.equals(System.getenv("PILATES_TEST_MYSQL_URL"))) || (!mysql && !product.equals("H2")))
+                    throw new IllegalStateException("Database tests require the owned isolated runner URL");
+                new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                        new org.springframework.core.io.ClassPathResource(mysql ? "reset-mysql.sql" : "reset-h2.sql")).execute(dataSource);
+            }
         }
         concurrentRuns.clear();
         SecurityContextHolder.clearContext();
-        // Never fall back to an existing Redis service. Runner owns this password-protected temporary instance.
-        if (System.getenv("PILATES_TEST_REDIS_PORT") == null || System.getenv("PILATES_TEST_REDIS_PASSWORD") == null)
-            throw new IllegalStateException("必须使用隔离测试运行器");
-        try (var connection=redis.getConnectionFactory().getConnection()) {
-            var info=connection.serverCommands().info("server");
-            if (info==null || !System.getenv("PILATES_TEST_REDIS_PORT").equals(info.getProperty("tcp_port")))
-                throw new IllegalStateException("Refusing to reset a Redis instance not owned by the test runner");
-            connection.serverCommands().flushDb();
+        if (runtimeState instanceof SqlExpiringStore) {
+            if (redis != null || System.getenv(backend.postgres() ? "PILATES_TEST_POSTGRES_URL" : "PILATES_TEST_MYSQL_URL") == null)
+                throw new IllegalStateException("SQL runtime tests require the isolated database runner");
+            new org.springframework.jdbc.core.JdbcTemplate(dataSource).update("DELETE FROM runtime_state");
+        } else {
+            // Never fall back to an existing Redis service. Runner owns this password-protected temporary instance.
+            if (System.getenv("PILATES_TEST_REDIS_PORT") == null || System.getenv("PILATES_TEST_REDIS_PASSWORD") == null)
+                throw new IllegalStateException("必须使用隔离测试运行器");
+            try (var connection=redis.getConnectionFactory().getConnection()) {
+                var info=connection.serverCommands().info("server");
+                if (info==null || !System.getenv("PILATES_TEST_REDIS_PORT").equals(info.getProperty("tcp_port")))
+                    throw new IllegalStateException("Refusing to reset a Redis instance not owned by the test runner");
+                connection.serverCommands().flushDb();
+            }
         }
         config.set("booking.paymentMode", "FREE");
         new org.springframework.jdbc.core.JdbcTemplate(dataSource).update("INSERT INTO member_level(code,name,discount,sort,status) VALUES('NORMAL','普通会员',1,0,'ACTIVE')");
@@ -92,7 +122,7 @@ public abstract class BookingFixture {
         var rows = jdbc.queryForList("SELECT s.id,s.status,s.max_capacity,s.booked_count,COUNT(b.id) occupied_count FROM course_schedule s LEFT JOIN booking b ON b.schedule_id=s.id AND b.deleted=0 AND b.status IN ('BOOKED','SIGNED_IN','COMPLETED','NO_SHOW') WHERE s.deleted=0 GROUP BY s.id,s.status,s.max_capacity,s.booked_count ORDER BY s.id");
         for (var row : rows) {
             long id=((Number)row.get("id")).longValue();
-            row.put("redisStock",redis.opsForValue().get(com.yoyi.pilates.common.constant.RedisKeys.stock(id)));
+            if (redis != null) row.put("redisStock",redis.opsForValue().get(com.yoyi.pilates.common.constant.RedisKeys.stock(id)));
             row.put("bookingStatuses",jdbc.queryForList("SELECT status,COUNT(*) total FROM booking WHERE schedule_id=? AND deleted=0 GROUP BY status",id));
         }
         var value = new java.util.LinkedHashMap<String,Object>();

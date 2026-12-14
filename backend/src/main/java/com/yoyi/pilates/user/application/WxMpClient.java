@@ -1,13 +1,12 @@
 package com.yoyi.pilates.user.application;
 
-import com.yoyi.pilates.common.constant.RedisKeys;
 import com.yoyi.pilates.common.exception.BusinessException;
 import com.yoyi.pilates.common.result.ResultCode;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.WeChatCache;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -21,7 +20,6 @@ import org.springframework.web.client.RestClientResponseException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,10 +45,9 @@ public class WxMpClient {
             "https://api.weixin.qq.com/wxa/business/getuserphonenumber?access_token=%s";
     private static final String ACCESS_TOKEN_URL =
             "https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=%s&secret=%s";
-    private static final String ACCESS_TOKEN_CACHE = "pilates:wx:access_token";
 
     private final RestTemplate restTemplate;
-    private final StringRedisTemplate redisTemplate;
+    private final WeChatCache cache;
     private final com.yoyi.pilates.common.config.DevelopmentCapabilities capabilities;
 
     @Value("${yoyi.wx.appid:}")
@@ -193,25 +190,22 @@ public class WxMpClient {
     }
 
     private String getAccessToken() {
-        String cached = redisTemplate.opsForValue().get(ACCESS_TOKEN_CACHE);
-        if (cached != null) {
-            return cached;
-        }
+        return cache.accessToken(this::requestAccessToken);
+    }
+
+    private String requestAccessToken() {
         @SuppressWarnings("unchecked")
         Map<String, Object> resp = restTemplate.getForObject(
                 String.format(ACCESS_TOKEN_URL, appid, secret), Map.class);
         if (resp == null || resp.get("access_token") == null) {
             throw BusinessException.of(ResultCode.UNAUTHORIZED, "获取微信 access_token 失败");
         }
-        String token = (String) resp.get("access_token");
-        redisTemplate.opsForValue().set(ACCESS_TOKEN_CACHE, token, Duration.ofSeconds(7000));
-        return token;
+        return (String) resp.get("access_token");
     }
 
     private void cacheSession(WxSession session) {
         if (session.getSessionKey() != null) {
-            redisTemplate.opsForValue().set(
-                    RedisKeys.wxSession(session.getOpenid()), session.getSessionKey(), Duration.ofHours(2));
+            cache.saveSession(session.getOpenid(), session.getSessionKey());
         }
     }
 

@@ -45,7 +45,7 @@ public class PilatesScheduler {
     private final CourseMapper courseMapper;
     private final MemberMapper memberMapper;
     private final UserPackageMapper userPackageMapper;
-    private final StockService stockService;
+    private final java.util.Optional<StockService> stockService;
     private final NotificationService notificationService;
     private final SystemConfigService configService;
 
@@ -165,7 +165,7 @@ public class PilatesScheduler {
     /** 库存对账(每小时): Redis 库存校准为 DB(max - booked) */
     @Scheduled(fixedDelay = 60 * 60 * 1000, initialDelay = 5 * 60 * 1000)
     public void reconcileStock() {
-        log.info("[定时] 库存对账完成, 校准 {} 条排课", stockService.reconcileAll());
+        stockService.ifPresent(cache -> log.info("[定时] 库存对账完成, 校准 {} 条排课", cache.reconcileAll()));
     }
 
     private String courseName(Long courseId) {

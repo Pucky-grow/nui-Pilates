@@ -23,7 +23,7 @@ import com.yoyi.pilates.user.interfaces.dto.WxLoginRequest;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.ExpiringStore;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -49,7 +49,8 @@ public class AuthService {
     private final JwtService jwtService;
     private final RbacService rbacService;
     private final PasswordEncoder passwordEncoder;
-    private final StringRedisTemplate redisTemplate;
+    private final ExpiringStore store;
+    private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final EventPublisher eventPublisher;
     private final com.yoyi.pilates.system.security.LoginProtection protection;
     private String dummyHash;
@@ -132,7 +133,7 @@ public class AuthService {
     /**
      * 后台账号登录(管理后台 + 小程序教练端).
      */
-    @Transactional(rollbackFor = Exception.class)
+    // Keep failed-attempt counters outside the success transaction; rejection must not roll them back.
     public TokenResponse adminLogin(String username, String password) {
         String clientIp=protection.clientIp();
         protection.before(username,clientIp);
@@ -147,6 +148,10 @@ public class AuthService {
             protection.failure(username,clientIp);
             throw BusinessException.of(ResultCode.UNAUTHORIZED,"用户名或密码错误，请稍后重试");
         }
+        return transactions.execute(status -> completeAdminLogin(username, admin));
+    }
+
+    private TokenResponse completeAdminLogin(String username, SysUserEntity admin) {
         if(sysUserMapper.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SysUserEntity>()
                 .eq(SysUserEntity::getId,admin.getId()).eq(SysUserEntity::getAuthVersion,admin.getAuthVersion())
                 .eq(SysUserEntity::getStatus,"ACTIVE").set(SysUserEntity::getLastLoginAt,LocalDateTime.now()))!=1)
@@ -154,7 +159,7 @@ public class AuthService {
         protection.success(username);
 
         String token=jwtService.createToken(admin.getId(),"ADMIN",admin.getAuthVersion());
-        redisTemplate.opsForValue().set(RedisKeys.loginToken(token),admin.getId().toString(),Duration.ofMillis(jwtService.ttlOf("ADMIN")));
+        store.put(RedisKeys.loginToken(token),admin.getId().toString(),Duration.ofMillis(jwtService.ttlOf("ADMIN")));
 
         TokenResponse resp = new TokenResponse();
         resp.setToken(token);
@@ -171,16 +176,16 @@ public class AuthService {
         return resp;
     }
 
-    /** 登出: 删除 Redis 登录标记, JWT 即刻失效 */
+    /** 登出: 删除 登录标记, JWT 即刻失效 */
     public void logout(String token) {
         if (StringUtils.isNotBlank(token)) {
-            redisTemplate.delete(RedisKeys.loginToken(token));
+            store.delete(RedisKeys.loginToken(token));
         }
     }
 
     private String issueToken(Long userId, String type) {
         String token = jwtService.createToken(userId, type);
-        redisTemplate.opsForValue().set(RedisKeys.loginToken(token), String.valueOf(userId),
+        store.put(RedisKeys.loginToken(token), String.valueOf(userId),
                 Duration.ofMillis(jwtService.ttlOf(type)));
         return token;
     }

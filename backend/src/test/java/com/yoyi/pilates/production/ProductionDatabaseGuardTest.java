@@ -59,6 +59,27 @@ class ProductionDatabaseGuardTest {
         }
     }
 
+    @Test void mysqlOnlyRequiresVerifiedV006AndRejectsPartialMigration() {
+        var mysql = new ProductionDatabaseGuard(jdbc, new MockEnvironment().withProperty("yoyi.state.backend","mysql"));
+        var history = historyThroughV004();
+        history.add(migration(V005, "DONE", V005_SHA, 1, 1));
+        when(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user' AND column_name='openid' AND is_nullable='YES'", Integer.class)).thenReturn(1);
+        when(jdbc.queryForList(HISTORY)).thenReturn(history);
+        assertEquals("Production database readiness rejected: mysql runtime V006; values withheld.",
+                assertThrows(IllegalStateException.class, mysql::afterSingletonsInstantiated).getMessage());
+        String version = ProductionDatabaseGuard.RUNTIME_MIGRATION;
+        String checksum = ProductionDatabaseGuard.RUNTIME_SHA256;
+        for (var invalid : List.of(migration(version, "DIRTY", checksum, 2, 3),
+                migration(version, "DONE", checksum, 2, 3), migration(version, "DONE", "changed", 3, 3))) {
+            history.add(invalid);
+            for (var profile : List.of(mysql, guard)) {
+                assertEquals("Production database readiness rejected: migration history; values withheld.",
+                        assertThrows(IllegalStateException.class, profile::afterSingletonsInstantiated).getMessage());
+            }
+            history.remove(invalid);
+        }
+    }
+
     private static List<Map<String, Object>> historyThroughV004() {
         return new ArrayList<>(List.of(
                 migration("V001__structure.sql", "BASELINED", "", 55, 55),

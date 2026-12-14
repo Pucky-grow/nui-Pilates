@@ -22,17 +22,17 @@ public class SystemConfigService {
     private static final Duration TTL = Duration.ofSeconds(60);
 
     private final SystemConfigMapper configMapper;
-    private final StringRedisTemplate redisTemplate;
+    private final java.util.Optional<StringRedisTemplate> redis;
 
     public String get(String key, String defaultValue) {
-        String cached = redisTemplate.opsForValue().get(CACHE + key);
+        String cached = redis.map(r -> r.opsForValue().get(CACHE + key)).orElse(null);
         if (cached != null) {
             return cached;
         }
         SystemConfigEntity entity = configMapper.selectOne(
                 new LambdaQueryWrapper<SystemConfigEntity>().eq(SystemConfigEntity::getConfigKey, key));
         String value = entity != null ? entity.getConfigValue() : defaultValue;
-        redisTemplate.opsForValue().set(CACHE + key, value == null ? "" : value, TTL);
+        redis.ifPresent(r -> r.opsForValue().set(CACHE + key, value == null ? "" : value, TTL));
         return value;
     }
 
@@ -59,14 +59,15 @@ public class SystemConfigService {
     }
 
     public void evict(String key) {
+        if (redis.isEmpty()) return;
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
                 && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
             org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                     new org.springframework.transaction.support.TransactionSynchronization() {
-                        @Override public void afterCommit() { redisTemplate.delete(CACHE + key); }
+                        @Override public void afterCommit() { redis.ifPresent(r -> r.delete(CACHE + key)); }
                     });
         } else {
-            redisTemplate.delete(CACHE + key);
+            redis.ifPresent(r -> r.delete(CACHE + key));
         }
     }
 

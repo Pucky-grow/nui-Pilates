@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.*;
 class SystemConfigCacheCommitTest {
  @Test void readersKeepValidCacheUntilWriteCommitsAndRollbackDoesNotEvict(){
-  var redis=mock(StringRedisTemplate.class);var service=new SystemConfigService(mock(SystemConfigMapper.class),redis);
+  var redis=mock(StringRedisTemplate.class);var service=new SystemConfigService(mock(SystemConfigMapper.class),java.util.Optional.of(redis));
   TransactionSynchronizationManager.initSynchronization();TransactionSynchronizationManager.setActualTransactionActive(true);
   try{
    service.evict("studio.name");verifyNoInteractions(redis);

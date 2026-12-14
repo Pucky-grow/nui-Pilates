@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Repository
 @RequiredArgsConstructor
 class LedgerStore {
+    private final com.yoyi.pilates.common.config.RuntimeBackend backend;
     private final JdbcTemplate jdbc;
 
     record Row(Map<String, Object> values) {
@@ -39,7 +40,7 @@ class LedgerStore {
     }
 
     List<Row> list(String sql, Object... args) {
-        return jdbc.query(sql, (rs, index) -> {
+        return jdbc.query(backend.identifiers(sql), (rs, index) -> {
             var values = new LinkedHashMap<String, Object>();
             var metadata = rs.getMetaData();
             for (int i = 1; i <= metadata.getColumnCount(); i++) {
@@ -67,14 +68,22 @@ class LedgerStore {
         return list(sql, args).stream().map(Row::values).toList();
     }
 
+    String onConflictUpdate(String column) {
+        return backend.postgres() ? " ON CONFLICT (" + column + ") DO UPDATE SET " : " ON DUPLICATE KEY UPDATE ";
+    }
+
+    String timestampType() { return backend.postgres() ? "TIMESTAMP(6)" : "DATETIME(6)"; }
+
     int update(String sql, Object... args) {
-        return jdbc.update(sql, args);
+        return jdbc.update(backend.identifiers(sql), args);
     }
 
     long insert(String sql, Object... args) {
         var key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
-            var statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            var statement = backend.postgres()
+                    ? connection.prepareStatement(backend.identifiers(sql), new String[]{"id"})
+                    : connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
             for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
             return statement;
         }, key);
@@ -102,8 +111,10 @@ class LedgerStore {
         String hash = digest(JsonUtils.toJson(payload));
         update("""
                 INSERT INTO studio_admin_command(operator_id,request_key,payload_hash,action,recorded_at)
-                VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE request_key=studio_admin_command.request_key
-                """, actor, key, hash, action, StudioTime.now());
+                VALUES(?,?,?,?,?)
+                """ + (backend.postgres() ? "ON CONFLICT (operator_id,request_key) DO NOTHING"
+                        : "ON DUPLICATE KEY UPDATE request_key=studio_admin_command.request_key"),
+                actor, key, hash, action, StudioTime.now());
         Row saved = require("""
                 SELECT id,payload_hash,action,result_id FROM studio_admin_command
                 WHERE operator_id=? AND request_key=? FOR UPDATE

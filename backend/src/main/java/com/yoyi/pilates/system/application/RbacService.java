@@ -32,7 +32,7 @@ public class RbacService {
     private final SysRoleMapper roleMapper;
     private final SysRolePermissionMapper rolePermissionMapper;
     private final SysPermissionMapper permissionMapper;
-    private final StringRedisTemplate redisTemplate;
+    private final java.util.Optional<StringRedisTemplate> redis;
 
     /** 后台用户的角色编码集合 */
     public Set<String> roleCodesOf(Long sysUserId) {
@@ -67,6 +67,6 @@ public class RbacService {
 
     /** 清理旧版本遗留的展示缓存；当前授权不读取这些缓存。 */
     public void evictCache(Long sysUserId) {
-        redisTemplate.delete(List.of(ROLE_CACHE + sysUserId, PERM_CACHE + sysUserId));
+        redis.ifPresent(r -> r.delete(List.of(ROLE_CACHE + sysUserId, PERM_CACHE + sysUserId)));
     }
 }

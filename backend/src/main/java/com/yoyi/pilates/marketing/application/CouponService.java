@@ -8,8 +8,7 @@ import com.yoyi.pilates.marketing.infrastructure.entity.UserCouponEntity;
 import com.yoyi.pilates.marketing.infrastructure.mapper.CouponMapper;
 import com.yoyi.pilates.marketing.infrastructure.mapper.UserCouponMapper;
 import lombok.RequiredArgsConstructor;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
+import com.yoyi.pilates.infra.state.OperationLocks;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,47 +26,41 @@ public class CouponService {
 
     private final CouponMapper couponMapper;
     private final UserCouponMapper userCouponMapper;
-    private final RedissonClient redissonClient;
+    private final OperationLocks locks;
 
     // ---------------- 领取 ----------------
 
     @Transactional(rollbackFor = Exception.class)
     public void receive(Long userId, Long couponId) {
         // 按用户加锁串行, 保证"每人限领"校验在并发下不超领
-        RLock lock = redissonClient.getLock("pilates:lock:coupon:" + userId);
-        try {
-            lock.lock();
-            CouponEntity coupon = couponMapper.selectById(couponId);
-            validateReceivable(coupon);
-            Long received = userCouponMapper.selectCount(new LambdaQueryWrapper<UserCouponEntity>()
-                    .eq(UserCouponEntity::getUserId, userId)
-                    .eq(UserCouponEntity::getCouponId, couponId));
-            if (received >= coupon.getPerLimit()) {
-                throw BusinessException.of(ResultCode.COUPON_UNAVAILABLE, "已达领取上限");
-            }
-            // 库存乐观扣减(0=不限量)
-            if (coupon.getTotalCount() > 0) {
-                int rows = couponMapper.deductStock(couponId);
-                if (rows == 0) {
-                    throw BusinessException.of(ResultCode.COUPON_UNAVAILABLE, "优惠券已领完");
-                }
-            }
-            UserCouponEntity uc = new UserCouponEntity();
-            uc.setCouponId(couponId);
-            uc.setUserId(userId);
-            uc.setStatus("UNUSED");
-            uc.setReceivedAt(LocalDateTime.now());
-            userCouponMapper.insert(uc);
-        } finally {
-            if (lock.isHeldByCurrentThread()) {
-                lock.unlock();
+        locks.lockUntilCompletion("pilates:lock:coupon:" + userId);
+        CouponEntity coupon = couponMapper.selectById(couponId);
+        validateReceivable(coupon);
+        Long received = userCouponMapper.selectCount(new LambdaQueryWrapper<UserCouponEntity>()
+                .eq(UserCouponEntity::getUserId, userId)
+                .eq(UserCouponEntity::getCouponId, couponId));
+        if (received >= coupon.getPerLimit()) {
+            throw BusinessException.of(ResultCode.COUPON_UNAVAILABLE, "已达领取上限");
+        }
+        // 库存乐观扣减(0=不限量)
+        if (coupon.getTotalCount() > 0) {
+            int rows = couponMapper.deductStock(couponId);
+            if (rows == 0) {
+                throw BusinessException.of(ResultCode.COUPON_UNAVAILABLE, "优惠券已领完");
             }
         }
+        UserCouponEntity uc = new UserCouponEntity();
+        uc.setCouponId(couponId);
+        uc.setUserId(userId);
+        uc.setStatus("UNUSED");
+        uc.setReceivedAt(LocalDateTime.now());
+        userCouponMapper.insert(uc);
     }
 
     /** 新人礼包: 发放全部在效 NEW_USER 券(每种一张) */
     @Transactional(rollbackFor = Exception.class)
     public int issueNewUserGift(Long userId) {
+        locks.lockUntilCompletion("pilates:lock:coupon:" + userId);
         List<CouponEntity> gifts = couponMapper.selectList(new LambdaQueryWrapper<CouponEntity>()
                 .eq(CouponEntity::getType, "NEW_USER")
                 .eq(CouponEntity::getStatus, "ACTIVE")

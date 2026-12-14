@@ -320,7 +320,7 @@ class StudioLedgerHttpTest extends BookingFixture {
         long memberId = create(admin, "SHARED").path("id").asLong();
         String path = ROOT + "/members/" + memberId;
         long uid = ok("GET", path, admin.token(), null, null).path("member").path("user_id").asLong();
-        jdbc.update("UPDATE `user` SET openid=? WHERE id=?", "fixture_" + UUID.randomUUID(), uid);
+        jdbc.update(backend.identifiers("UPDATE `user` SET openid=? WHERE id=?"), "fixture_" + UUID.randomUUID(), uid);
         long topup = post(path + "/receipts", admin, Map.of("kind", "TOPUP", "amount", "280", "channel", "现金",
                 "businessAt", StudioTime.now().minusDays(3), "reason", "收款核对"));
         post(path + "/receipts/" + topup + "/verify", admin, Map.of("version", 1, "reason", "核对"));
@@ -517,13 +517,13 @@ class StudioLedgerHttpTest extends BookingFixture {
         long roleId = row == null ? store.insert("INSERT INTO sys_role(code,name,status) VALUES(?,?,'ACTIVE')", role, role) : row.number("id");
         jdbc.update("INSERT INTO sys_user_role(user_id,role_id) VALUES(?,?)", id, roleId);
         String token = jwt.createToken(id, "ADMIN", 0L);
-        redis.opsForValue().set(RedisKeys.loginToken(token), id.toString());
+        runtimeState.put(RedisKeys.loginToken(token), id.toString(), Duration.ofHours(1));
         return new Actor(id, token);
     }
 
     private String memberToken(long uid) {
         String token = jwt.createToken(uid, "MP_USER");
-        redis.opsForValue().set(RedisKeys.loginToken(token), Long.toString(uid));
+        runtimeState.put(RedisKeys.loginToken(token), Long.toString(uid), Duration.ofHours(1));
         return token;
     }
 

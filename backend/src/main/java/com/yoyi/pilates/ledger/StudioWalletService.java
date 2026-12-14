@@ -47,8 +47,7 @@ class StudioWalletService {
             String why = required(reason, 255, "原因");
             db.update("""
                     INSERT INTO system_config(config_key,config_value) VALUES(?,?)
-                    ON DUPLICATE KEY UPDATE config_value=?,deleted=0
-                    """, DEFAULT_MODE_KEY, next, next);
+                    """ + db.onConflictUpdate("config_key") + "config_value=?,deleted=0", DEFAULT_MODE_KEY, next, next);
             config.evict(DEFAULT_MODE_KEY);
             db.audit(actor, "DEFAULT_MODE", 0, Map.of("mode", next, "reason", why));
             return 0;

@@ -8,10 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.ExpiringStore;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 
 /**
  * {@link RateLimit} 切面: 固定窗口计数限流.
@@ -21,17 +20,13 @@ import java.time.Duration;
 @RequiredArgsConstructor
 public class RateLimitAspect {
 
-    private final StringRedisTemplate redisTemplate;
+    private final ExpiringStore store;
     private final SpelKeyResolver spelKeyResolver;
 
     @Around("@annotation(rateLimit)")
     public Object around(ProceedingJoinPoint pjp, RateLimit rateLimit) throws Throwable {
         String key = RedisKeys.rateLimit(spelKeyResolver.resolve(pjp, rateLimit.key()));
-        Long count = redisTemplate.opsForValue().increment(key);
-        if (count != null && count == 1L) {
-            redisTemplate.expire(key, Duration.ofSeconds(rateLimit.windowSeconds()));
-        }
-        if (count != null && count > rateLimit.limit()) {
+        if (store.incrementWindow(key, rateLimit.windowSeconds()) > rateLimit.limit()) {
             throw BusinessException.of(ResultCode.RATE_LIMITED);
         }
         return pjp.proceed();

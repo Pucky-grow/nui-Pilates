@@ -146,18 +146,19 @@ class StudioLessonService {
         return LocalDateTime.of((LocalDate) schedule.values().get("course_date"), (LocalTime) schedule.values().get(key));
     }
 
+    // MySQL can expose NULLIF(DATETIME, DATETIME) as text through JDBC. Preserve fractional seconds.
     private static final String SESSION_SELECT = """
             SELECT id,schedule_id,source_ref,course_name,coach_name,original_type,course_type,start_at,
-                NULLIF(end_at,start_at) AS end_at,price_fen,rule_id,version FROM studio_lesson_session
+                CAST(NULLIF(end_at,start_at) AS %s) AS end_at,price_fen,rule_id,version FROM studio_lesson_session
             """;
 
     LedgerStore.Row session(long id, boolean lock) {
-        return db.require(SESSION_SELECT + "WHERE id=?" + (lock ? " FOR UPDATE" : ""), id);
+        return db.require(SESSION_SELECT.formatted(db.timestampType()) + "WHERE id=?" + (lock ? " FOR UPDATE" : ""), id);
     }
 
     List<Map<String, Object>> sessions(String keyword, long before) {
         String search = "%" + Objects.requireNonNullElse(keyword, "") + "%";
-        return db.view(SESSION_SELECT + """
+        return db.view(SESSION_SELECT.formatted(db.timestampType()) + """
                 WHERE id<? AND (course_name LIKE ? OR coach_name LIKE ? OR source_ref LIKE ?)
                 ORDER BY id DESC LIMIT 30
                 """, before, search, search, search);
@@ -276,8 +277,8 @@ class StudioLessonService {
         var matching = db.list("""
                 SELECT b.id,b.status,b.user_package_id,b.cancelled_at FROM booking b
                 JOIN member m ON m.user_id=b.user_id WHERE m.id=? AND b.schedule_id=? AND b.deleted=0
-                    AND (? IS NULL OR b.id=?) ORDER BY b.id DESC LIMIT 2
-                """, memberId, scheduleId, bookingId, bookingId);
+                    AND (?=1 OR b.id=?) ORDER BY b.id DESC LIMIT 2
+                """, memberId, scheduleId, bookingId == null ? 1 : 0, bookingId);
         if (matching.isEmpty() && bookingId != null) throw invalid("预约不属于该会员或场次");
         if (matching.size() > 1) throw invalid("该场次有多条预约，请填写原预约编号对应的 ID");
         return matching.stream().findFirst().orElse(null);
@@ -507,18 +508,18 @@ class StudioLessonService {
             return db.view("""
                     SELECT l.*,s.course_name,s.coach_name,s.course_type,s.start_at,s.schedule_id
                     FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
-                    WHERE l.member_id=? AND (? IS NULL OR s.start_at<? OR (s.start_at=? AND l.id<?))
+                    WHERE l.member_id=? AND (?=1 OR s.start_at<? OR (s.start_at=? AND l.id<?))
                     ORDER BY s.start_at DESC,l.id DESC LIMIT 30
-                    """, memberId, cursorTime, cursorTime, cursorTime, before);
+                    """, memberId, cursorTime == null ? 1 : 0, cursorTime, cursorTime, before);
         }
         return db.view("""
                 SELECT l.id,l.booking_id,l.outcome,l.settlement,l.settlement_basis,l.amount_fen,l.bucket,
                     CASE WHEN l.settlement='NO_WALLET_DEBIT' THEN l.manual_fen ELSE NULL END AS reported_fen,
-                    s.course_name,s.coach_name,s.course_type,s.start_at,NULLIF(s.end_at,s.start_at) AS end_at
+                    s.course_name,s.coach_name,s.course_type,s.start_at,CAST(NULLIF(s.end_at,s.start_at) AS %s) AS end_at
                 FROM studio_member_lesson l JOIN studio_lesson_session s ON s.id=l.session_id
                 WHERE l.member_id=? AND l.state IN ('VERIFIED','REVERSED')
-                    AND (? IS NULL OR s.start_at<? OR (s.start_at=? AND l.id<?))
+                    AND (?=1 OR s.start_at<? OR (s.start_at=? AND l.id<?))
                 ORDER BY s.start_at DESC,l.id DESC LIMIT 30
-                """, memberId, cursorTime, cursorTime, cursorTime, before);
+                """.formatted(db.timestampType()), memberId, cursorTime == null ? 1 : 0, cursorTime, cursorTime, before);
     }
 }

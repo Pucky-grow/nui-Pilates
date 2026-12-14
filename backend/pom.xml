@@ -63,6 +63,12 @@
       <scope>runtime</scope>
     </dependency>
 
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
     <!-- 分布式锁 -->
     <dependency>
       <groupId>org.redisson</groupId>

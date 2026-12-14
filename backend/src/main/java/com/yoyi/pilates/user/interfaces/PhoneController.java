@@ -6,7 +6,7 @@ import com.yoyi.pilates.common.result.ResultCode;
 import com.yoyi.pilates.system.security.SecurityUtils;
 import com.yoyi.pilates.user.application.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.ExpiringStore;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,7 +28,7 @@ public class PhoneController {
     private static final String CODE_KEY = "pilates:sms:code:";
     private static final String RATE_KEY = "pilates:sms:rate:";
 
-    private final StringRedisTemplate redisTemplate;
+    private final ExpiringStore store;
     private final UserService userService;
     private final com.yoyi.pilates.common.config.DevelopmentCapabilities capabilities;
     @org.springframework.beans.factory.annotation.Value("${yoyi.sms.mock-enabled:false}")
@@ -43,12 +43,11 @@ public class PhoneController {
         if (phone == null || !phone.matches("^1\\d{10}$")) {
             throw BusinessException.of(ResultCode.BAD_REQUEST, "手机号格式不正确");
         }
-        if (Boolean.TRUE.equals(redisTemplate.hasKey(RATE_KEY + phone))) {
+        if (!store.claim(RATE_KEY + phone, "1", Duration.ofSeconds(60))) {
             throw BusinessException.of(ResultCode.RATE_LIMITED, "发送过于频繁，请稍后再试");
         }
         String code = String.valueOf(100000 + new SecureRandom().nextInt(900000));
-        redisTemplate.opsForValue().set(CODE_KEY + phone, code, Duration.ofMinutes(5));
-        redisTemplate.opsForValue().set(RATE_KEY + phone, "1", Duration.ofSeconds(60));
+        store.put(CODE_KEY + phone, code, Duration.ofMinutes(5));
         // TODO 生产环境: 调用短信服务商发送验证码, 不要返回 code
         return Result.ok(Map.of("mock", true, "code", code));
     }
@@ -66,11 +65,9 @@ public class PhoneController {
         if (code == null || code.isBlank()) {
             throw BusinessException.of(ResultCode.BAD_REQUEST, "请输入验证码");
         }
-        String cached = redisTemplate.opsForValue().get(CODE_KEY + phone);
-        if (cached == null || !cached.equals(code)) {
+        if (!store.deleteIfEqual(CODE_KEY + phone, code)) {
             throw BusinessException.of(ResultCode.BAD_REQUEST, "验证码错误或已过期");
         }
-        redisTemplate.delete(CODE_KEY + phone);
         userService.bindPhone(userId, phone);
         return Result.ok();
     }

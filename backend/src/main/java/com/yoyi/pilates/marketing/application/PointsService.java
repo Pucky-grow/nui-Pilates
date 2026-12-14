@@ -8,8 +8,7 @@ import com.yoyi.pilates.common.result.ResultCode;
 import com.yoyi.pilates.marketing.infrastructure.entity.PointsRecordEntity;
 import com.yoyi.pilates.marketing.infrastructure.mapper.PointsRecordMapper;
 import lombok.RequiredArgsConstructor;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
+import com.yoyi.pilates.infra.state.OperationLocks;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PointsService {
 
     private final PointsRecordMapper pointsRecordMapper;
-    private final RedissonClient redissonClient;
+    private final OperationLocks locks;
 
     public int balanceOf(Long userId) {
         PointsRecordEntity latest = pointsRecordMapper.selectOne(
@@ -40,23 +39,13 @@ public class PointsService {
         if (points <= 0) {
             return balanceOf(userId);
         }
+        locks.lockUntilCompletion(RedisKeys.bookingLock(0) + ":points:" + userId);
         if (bizId != null && alreadyRecorded(userId, "EARN", reason, bizType, bizId)) {
             return balanceOf(userId);
         }
-        RLock lock = redissonClient.getLock(RedisKeys.bookingLock(0) + ":points:" + userId);
-        try {
-            lock.lock();
-            if (bizId != null && alreadyRecorded(userId, "EARN", reason, bizType, bizId)) {
-                return balanceOf(userId);
-            }
-            int balance = balanceOf(userId) + points;
-            insertRecord(userId, "EARN", points, balance, reason, bizType, bizId);
-            return balance;
-        } finally {
-            if (lock.isHeldByCurrentThread()) {
-                lock.unlock();
-            }
-        }
+        int balance = balanceOf(userId) + points;
+        insertRecord(userId, "EARN", points, balance, reason, bizType, bizId);
+        return balance;
     }
 
     /**
@@ -67,24 +56,17 @@ public class PointsService {
         if (points <= 0) {
             return balanceOf(userId);
         }
-        RLock lock = redissonClient.getLock(RedisKeys.bookingLock(0) + ":points:" + userId);
-        try {
-            lock.lock();
-            if (bizId != null && alreadyRecorded(userId, "SPEND", reason, bizType, bizId)) {
-                return balanceOf(userId);
-            }
-            int current = balanceOf(userId);
-            if (current < points) {
-                throw BusinessException.of(ResultCode.POINTS_NOT_ENOUGH);
-            }
-            int balance = current - points;
-            insertRecord(userId, "SPEND", points, balance, reason, bizType, bizId);
-            return balance;
-        } finally {
-            if (lock.isHeldByCurrentThread()) {
-                lock.unlock();
-            }
+        locks.lockUntilCompletion(RedisKeys.bookingLock(0) + ":points:" + userId);
+        if (bizId != null && alreadyRecorded(userId, "SPEND", reason, bizType, bizId)) {
+            return balanceOf(userId);
         }
+        int current = balanceOf(userId);
+        if (current < points) {
+            throw BusinessException.of(ResultCode.POINTS_NOT_ENOUGH);
+        }
+        int balance = current - points;
+        insertRecord(userId, "SPEND", points, balance, reason, bizType, bizId);
+        return balance;
     }
 
     /** 订单取消/关闭返还积分 */

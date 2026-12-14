@@ -18,6 +18,6 @@ USER 10001:10001
 ENV TZ=Asia/Shanghai JAVA_TOOL_OPTIONS="-Duser.timezone=Asia/Shanghai -XX:MaxRAMPercentage=70" \
     SPRING_PROFILES_ACTIVE=staging SERVER_PORT=8080
 EXPOSE 8080
-# Redis、私有存储与限定范围 MySQL 凭据必须由云托管环境变量提供, 无本地回退.
+# 需要私有存储和受限数据库账号。默认使用 Redis，个人版可显式选用 PostgreSQL。
 # 预检(CloudrunPreflight)是独立于业务服务的进程, 不能暴露业务接口.
 ENTRYPOINT ["sh","-c","case \"${PILATES_RUN_MODE:-application}\" in preflight) exec java -Dloader.main=com.yoyi.pilates.infra.tools.CloudrunPreflight -cp /app/app.jar org.springframework.boot.loader.launch.PropertiesLauncher ;; application) exec java -Dpilates.production.artifact=true -jar /app/app.jar ;; *) echo 'STOP: unsupported run mode; values withheld.' >&2; exit 2 ;; esac"]

@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 简单限流注解: 滑动窗口计数(Redis INCR + EXPIRE).
+ * 简单限流注解: 固定窗口计数.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

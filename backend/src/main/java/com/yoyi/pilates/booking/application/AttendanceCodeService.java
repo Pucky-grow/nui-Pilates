@@ -8,7 +8,7 @@ import com.yoyi.pilates.common.result.ResultCode;
 import com.yoyi.pilates.common.util.StudioTime;
 import com.yoyi.pilates.course.infrastructure.entity.CourseScheduleEntity;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import com.yoyi.pilates.infra.state.ExpiringStore;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
@@ -26,7 +26,7 @@ public class AttendanceCodeService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String PREFIX = "YOYI-CHECKIN:";
     private static final String KEY_PREFIX = "pilates:attendance:code:";
-    private final StringRedisTemplate redis;
+    private final ExpiringStore store;
 
     public record Ticket(String code, String image, int expiresInSeconds) {}
 
@@ -39,13 +39,13 @@ public class AttendanceCodeService {
         RANDOM.nextBytes(bytes);
         String code = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         String image = qrImage(code);
-        redis.opsForValue().set(KEY_PREFIX + code, schedule.getId().toString(), Duration.ofSeconds(seconds));
+        store.put(KEY_PREFIX + code, schedule.getId().toString(), Duration.ofSeconds(seconds));
         return new Ticket(code, image, seconds);
     }
 
     public Long requireScheduleId(String code) {
         if (code != null && code.matches("YOYI-CHECKIN:[A-Za-z0-9_-]{24}")) {
-            String schedule = redis.opsForValue().get(KEY_PREFIX + code);
+            String schedule = store.get(KEY_PREFIX + code);
             if (schedule != null) return Long.valueOf(schedule);
         }
         throw BusinessException.of(ResultCode.BAD_REQUEST, "签到码无效或已过期，请扫描教练出示的新码");

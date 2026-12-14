@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yoyi.pilates.common.exception.BusinessException;
 import com.yoyi.pilates.common.result.ResultCode;
+import com.yoyi.pilates.infra.state.InsertIfAbsent;
 import com.yoyi.pilates.notify.infrastructure.entity.NotificationEntity;
 import com.yoyi.pilates.notify.infrastructure.entity.NotificationTemplateEntity;
 import com.yoyi.pilates.notify.infrastructure.mapper.NotificationMapper;
@@ -28,6 +29,7 @@ import java.util.Map;
 public class NotificationService {
 
     private final NotificationMapper notificationMapper;
+    private final InsertIfAbsent inserts;
     private final NotificationTemplateMapper templateMapper;
     private final WxSubscribeMsgClient wxSubscribeMsgClient;
     private final UserService userService;
@@ -63,8 +65,7 @@ public class NotificationService {
         notification.setBizType(bizType);
         notification.setBizId(bizId);
         notification.setIsRead(0);
-        try { notificationMapper.insert(notification); }
-        catch(org.springframework.dao.DuplicateKeyException duplicate) { /* concurrent same business key */ }
+        inserts.insert(() -> notificationMapper.insert(notification));
     }
 
     /** The external channel is deliberately disabled pending real WeChat acceptance. */

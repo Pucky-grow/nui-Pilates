@@ -18,7 +18,7 @@ import com.yoyi.pilates.content.infrastructure.mapper.ArticleMapper;
 import com.yoyi.pilates.content.infrastructure.mapper.BannerMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
+import com.yoyi.pilates.infra.state.InsertIfAbsent;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,13 +39,14 @@ public class ContentService {
     private final ArticleLikeMapper likeMapper;
     private final ArticleFavoriteMapper favoriteMapper;
     private final BannerMapper bannerMapper;
-    private final StringRedisTemplate redisTemplate;
+    private final InsertIfAbsent inserts;
+    private final java.util.Optional<StringRedisTemplate> redis;
 
     // ---------------- Banner ----------------
 
     /** 首页 Banner(Redis 缓存 5 分钟) */
     public List<BannerEntity> homeBanners() {
-        String cached = redisTemplate.opsForValue().get(RedisKeys.HOME_BANNER);
+        String cached = redis.map(r -> r.opsForValue().get(RedisKeys.HOME_BANNER)).orElse(null);
         if (cached != null) {
             return JsonUtils.fromJson(cached, new TypeReference<>() {});
         }
@@ -55,13 +56,13 @@ public class ContentService {
                 .and(w -> w.isNull(BannerEntity::getStartAt).or().le(BannerEntity::getStartAt, now))
                 .and(w -> w.isNull(BannerEntity::getEndAt).or().ge(BannerEntity::getEndAt, now))
                 .orderByAsc(BannerEntity::getSort));
-        redisTemplate.opsForValue().set(RedisKeys.HOME_BANNER, JsonUtils.toJson(banners),
-                Duration.ofMinutes(5));
+        redis.ifPresent(r -> r.opsForValue().set(RedisKeys.HOME_BANNER, JsonUtils.toJson(banners),
+                Duration.ofMinutes(5)));
         return banners;
     }
 
     public void evictBannerCache() {
-        redisTemplate.delete(RedisKeys.HOME_BANNER);
+        redis.ifPresent(r -> r.delete(RedisKeys.HOME_BANNER));
     }
 
     // ---------------- 文章 ----------------
@@ -96,15 +97,10 @@ public class ContentService {
     /** 点赞(幂等: 唯一索引, 重复点赞直接成功) */
     @Transactional(rollbackFor = Exception.class)
     public void like(Long userId, Long articleId) {
-        try {
-            ArticleLikeEntity like = new ArticleLikeEntity();
-            like.setArticleId(articleId);
-            like.setUserId(userId);
-            likeMapper.insert(like);
-            articleMapper.incrementLikes(articleId);
-        } catch (DuplicateKeyException ignored) {
-            // 已点过赞, 幂等成功
-        }
+        ArticleLikeEntity like = new ArticleLikeEntity();
+        like.setArticleId(articleId);
+        like.setUserId(userId);
+        if (inserts.insert(() -> likeMapper.insert(like))) articleMapper.incrementLikes(articleId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -119,13 +115,10 @@ public class ContentService {
 
     @Transactional(rollbackFor = Exception.class)
     public void favorite(Long userId, Long articleId) {
-        try {
-            ArticleFavoriteEntity fav = new ArticleFavoriteEntity();
-            fav.setArticleId(articleId);
-            fav.setUserId(userId);
-            favoriteMapper.insert(fav);
-        } catch (DuplicateKeyException ignored) {
-        }
+        ArticleFavoriteEntity fav = new ArticleFavoriteEntity();
+        fav.setArticleId(articleId);
+        fav.setUserId(userId);
+        inserts.insert(() -> favoriteMapper.insert(fav));
     }
 
     @Transactional(rollbackFor = Exception.class)
