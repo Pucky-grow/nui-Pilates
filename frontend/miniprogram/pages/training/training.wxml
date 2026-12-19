@@ -1,17 +1,20 @@
-<view class="page">
-  <view class="card stats" wx:if="{{stats}}">
-    <view class="stat"><text class="n">{{stats.totalCount}}</text><text class="muted">累计训练</text></view>
-    <view class="stat"><text class="n">{{stats.totalMinutes}}</text><text class="muted">累计分钟</text></view>
-    <view class="stat"><text class="n">{{stats.monthCount}}</text><text class="muted">本月</text></view>
-    <view class="stat"><text class="n">{{stats.streakDays}}</text><text class="muted">连续天数</text></view>
+<view class="member-page">
+  <image class="training-art" mode="aspectFill" src="/assets/uni/leather.jpg" aria-hidden="true" />
+  <view class="stats" wx:if="{{stats}}">
+    <view class="stat"><view class="n">{{stats.totalCount}}</view>累计训练</view>
+    <view class="stat"><view class="n">{{stats.totalMinutes}}</view>累计分钟</view>
+    <view class="stat"><view class="n">{{stats.monthCount}}</view>本月训练</view>
+    <view class="stat"><view class="n">{{stats.streakDays}}</view>连续天数</view>
   </view>
-
-  <view wx:if="{{!records.length}}" class="empty">暂无训练记录</view>
-  <view class="card" wx:for="{{records}}" wx:key="id">
-    <view class="t-head"><text>{{item.trainingDate}}</text><text class="muted">{{item.intensity}}</text></view>
-    <view class="muted">目标: {{item.goal}}</view>
-    <view class="training-notes">{{item.content}}</view>
-    <view class="muted">身体反馈: {{item.feedback}}</view>
-    <view class="muted training-notes">下次建议: {{item.suggestion}}</view>
+  <view wx:if="{{!records.length}}" class="member-state">暂无训练记录</view>
+  <view class="record" wx:for="{{records}}" wx:key="id">
+    <view class="member-between">
+      <view class="member-heading">{{item.trainingDate}}</view>
+      <text wx:if="{{item.intensity}}" class="member-pill">{{item.intensity}}</text>
+    </view>
+    <view wx:if="{{item.goal}}" class="line"><text>训练目标</text>{{item.goal}}</view>
+    <view class="line"><text>训练内容</text>{{item.content}}</view>
+    <view wx:if="{{item.feedback}}" class="line"><text>身体反馈</text>{{item.feedback}}</view>
+    <view wx:if="{{item.suggestion}}" class="line"><text>下次建议</text>{{item.suggestion}}</view>
   </view>
 </view>

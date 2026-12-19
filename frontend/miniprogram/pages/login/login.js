@@ -4,11 +4,12 @@ const transport = require('../../utils/transport');
 
 Page({
   data: {
-    agreed: false, showStaffLogin: false, wechatLoggingIn: false, loggingIn: false,
+    menuBottom: 64, agreed: false, showStaffLogin: false, wechatLoggingIn: false, loggingIn: false,
     staffPasswordFocus: false, staffPasswordRevision: 0,
     showProfile: false, studioLedger: false, profileAvatar: '', profileNickname: ''
   },
   onLoad() {
+    this.updateMenuPosition();
     // 已登录且未超时则直接进入; 超时/无效则清除残留登录态
     const adminToken=wx.getStorageSync('adminToken');
     if(adminToken){wx.reLaunch({url:'/admin/home/home'});return;}
@@ -34,7 +35,17 @@ Page({
     this.accountLogin();
   },
   onAgreementChange(e) { this.setData({ agreed: e.detail.value.includes('policy') }); },
-  toggleStaffLogin() { this.setData({ showStaffLogin: !this.data.showStaffLogin, staffPasswordFocus: false }); },
+  onResize() { this.updateMenuPosition(); },
+  updateMenuPosition() {
+    const capsule = wx.getMenuButtonBoundingClientRect?.();
+    if (capsule?.bottom) this.setData({ menuBottom: capsule.bottom });
+  },
+  toggleStaffLogin() {
+    const showStaffLogin = !this.data.showStaffLogin;
+    this.setData({ showStaffLogin, staffPasswordFocus: false }, () => {
+      if (showStaffLogin) wx.pageScrollTo({ selector: '.login-panel', duration: 250 });
+    });
+  },
   openClaim() {
     if (this.requireAgree()) wx.navigateTo({ url: '/pages/offline-claim/offline-claim' });
   },

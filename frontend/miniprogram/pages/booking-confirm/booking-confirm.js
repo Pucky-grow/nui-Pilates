@@ -4,7 +4,7 @@ const { scheduleDisplay } = require('../../utils/member-booking');
 
 Page({
   data: {
-    schedule: null, remark: '', showDetails: false, submitting: false, loading: true,
+    schedule: null, remark: '', showDetails: true, submitting: false, loading: true,
     error: '', loadError: '', bookingMode: '', waitlistEnabled: false
   },
   onLoad(options) { this.scheduleId = options.scheduleId; },

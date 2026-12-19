@@ -1,26 +1,33 @@
+<uni-header title="课程表" english="schedule" />
 <view class="member-page">
   <view class="member-between">
-    <view class="member-title">找一节课</view>
-    <button class="member-action secondary filter-action" aria-expanded="{{showFilters}}" bindtap="toggleFilters">{{showFilters ? '收起筛选' : '筛选'}}</button>
+    <view wx:if="{{days.length}}" class="month">
+      <text class="number">{{days[dayIndex].month}}</text> 月　<text class="member-meta">{{days[dayIndex].year}}</text>
+    </view>
+    <button class="member-action secondary filter-action" aria-expanded="{{showFilters}}" bindtap="toggleFilters">
+      <image class="member-arrow" src="/assets/uni/icons/sliders-horizontal.png" />{{showFilters ? '收起' : '筛选'}}
+    </button>
   </view>
-  <scroll-view scroll-x class="date-scroll" wx:if="{{days.length}}">
-    <view class="dates">
-      <button wx:for="{{days}}" wx:key="date" class="date-button {{dayIndex === index ? 'selected' : ''}}" aria-pressed="{{dayIndex === index}}" bindtap="onDay" data-i="{{index}}">
-        <text class="date-label">{{item.label}}</text><text>{{item.short}}</text>
+  <scroll-view scroll-x class="calendar" wx:if="{{days.length}}" scroll-into-view="day-{{dayIndex}}">
+    <view class="week">
+      <button wx:for="{{days}}" wx:key="date" id="day-{{index}}" class="day {{dayIndex === index ? 'selected' : ''}}" aria-label="{{item.date}}" aria-pressed="{{dayIndex === index}}" bindtap="onDay" data-i="{{index}}">
+        <text>{{item.label}}</text><text class="day-number">{{item.day}}</text>
       </button>
     </view>
   </scroll-view>
-  <view wx:if="{{filterSummary}}" class="active-filters">
-    <text class="member-pill">{{filterSummary}}</text>
-    <button class="member-action quiet clear-filters" bindtap="resetFilters">清除</button>
-  </view>
-  <view wx:if="{{showFilters}}" class="member-card filters">
+  <view wx:if="{{showFilters}}" class="filters">
+    <view>上课时段</view>
     <view class="filter-options">
       <button wx:for="{{times}}" wx:key="key" class="filter-chip {{timeOfDay === item.key ? 'selected' : ''}}" aria-pressed="{{timeOfDay === item.key}}" bindtap="onTime" data-v="{{item.key}}">{{item.label}}</button>
     </view>
+    <view>课程难度</view>
     <view class="filter-options">
       <button wx:for="{{difficulties}}" wx:key="key" class="filter-chip {{difficulty === item.key ? 'selected' : ''}}" aria-pressed="{{difficulty === item.key}}" bindtap="onDifficulty" data-v="{{item.key}}">{{item.label}}</button>
     </view>
+  </view>
+  <view wx:if="{{filterSummary}}" class="member-between">
+    <text>{{filterSummary}}　<text wx:if="{{!loading && !error}}" class="member-meta">共 {{schedules.length}} 场</text></text>
+    <button class="member-action quiet clear-filters" bindtap="resetFilters">清除筛选 ×</button>
   </view>
 
   <view wx:if="{{loading}}" class="member-state">正在查找场次…</view>
@@ -30,21 +37,24 @@
     <button wx:if="{{timeOfDay || difficulty}}" class="member-action secondary" bindtap="resetFilters">清除筛选</button>
   </view>
   <block wx:else>
-    <view class="member-card schedule-list">
-      <view class="member-line schedule-row" wx:for="{{schedules}}" wx:key="id">
-        <view class="schedule-copy" bindtap="goCourseDetail" data-cid="{{item.courseId}}">
-          <text class="schedule-time">{{item.timeText}}</text>
-          <view class="member-heading course-title">{{item.courseName}} ›</view>
-          <view class="member-meta"><text wx:if="{{item.typeText}}">{{item.typeText}} · </text>{{item.coachName}}<text wx:if="{{item.difficultyText}}"> · {{item.difficultyText}}</text></view>
-          <view wx:if="{{item.classroomName}}" class="member-meta">{{item.classroomName}}</view>
-          <view wx:if="{{!item.bookable && item.bookingStatus !== 'FULL'}}" class="member-meta">{{item.unbookableReason || '当前不可预约'}}</view>
+    <view class="member-line schedule-row" wx:for="{{schedules}}" wx:key="id">
+      <view class="schedule-copy" bindtap="goCourseDetail" data-cid="{{item.courseId}}">
+        <image class="thumbnail" mode="aspectFill" src="{{item.imageUrl}}" />
+        <view class="course-info">
+          <view class="schedule-time">{{item.timeText}}</view>
+          <view class="course-title">{{item.courseName}}</view>
+          <view class="member-meta">
+            <text wx:if="{{item.typeText === '私教课'}}">私教 · </text>{{item.coachName}}<text wx:if="{{item.classroomName}}"> · {{item.classroomName}}</text><text wx:if="{{item.difficultyText}}"> · {{item.difficultyText}}</text>
+          </view>
+          <view wx:if="{{!item.bookedText && !item.bookable && item.bookingStatus !== 'FULL'}}" class="member-meta">{{item.unbookableReason || '当前不可预约'}}</view>
         </view>
-        <view class="schedule-action">
-          <text wx:if="{{item.bookable}}" class="member-pill">剩 {{item.remaining}} 席</text>
-          <text wx:elif="{{item.bookingStatus === 'FULL'}}" class="member-pill sold-out">已满员</text>
-          <button wx:if="{{item.bookable}}" class="member-action" bindtap="goDetail" data-id="{{item.id}}">预约</button>
-          <button wx:elif="{{waitlistEnabled && item.bookingStatus === 'FULL'}}" class="member-action secondary" bindtap="goDetail" data-id="{{item.id}}">候补</button>
-        </view>
+      </view>
+      <view class="schedule-action">
+        <text wx:if="{{item.bookedText}}" class="member-pill">{{item.bookedText}}</text>
+        <text wx:elif="{{item.bookable}}">余 {{item.remaining}} 席</text>
+        <text wx:elif="{{item.bookingStatus === 'FULL'}}" class="member-meta">已满员</text>
+        <button wx:if="{{item.bookable}}" class="member-action" bindtap="goDetail" data-id="{{item.id}}">预约</button>
+        <button wx:elif="{{item.canWaitlist}}" class="member-action secondary" bindtap="goDetail" data-id="{{item.id}}">候补</button>
       </view>
     </view>
   </block>

@@ -1,27 +1,29 @@
+<import src="../../templates/appointment.wxml" />
 <view class="member-page detail-page {{b && (b.canCancel || b.canCheckin || b.canReview) ? 'with-actions' : ''}}">
   <view wx:if="{{loading}}" class="member-state">正在读取预约…</view>
   <view wx:elif="{{error}}" class="member-state">{{error}}<button class="member-action secondary" bindtap="load">重新加载</button></view>
   <block wx:elif="{{b}}">
-    <view class="member-card detail-card">
+    <image class="studio-photo" src="/assets/uni/studio.jpg" mode="aspectFill" aria-hidden="true" />
+    <view class="detail-card">
       <view class="member-between"><view class="member-title">{{b.courseName}}</view><text class="member-pill">{{statusText[b.status] || '预约记录'}}</text></view>
-      <view class="detail-time">{{b.courseDate}} {{b.timeText}}</view>
-      <view class="member-meta">{{b.coachName}}<text wx:if="{{b.classroomName}}"> · {{b.classroomName}}</text><text wx:if="{{b.packageName}}"> · {{b.packageName}}</text></view>
+      <view class="detail-time">{{b.timeText}}<text class="member-meta">{{b.courseDate}}</text></view>
       <view wx:if="{{b.publicCancelReason}}" class="member-meta detail-note">门店取消原因：{{b.publicCancelReason}}</view>
     </view>
 
-    <view wx:if="{{b.checkinText}}" class="member-card">
+    <template is="appointment" data="{{item: b}}" />
+    <view wx:if="{{b.checkinText}}" class="member-card checkin-notice">
       <view class="member-heading">{{b.checkinText}}</view>
       <view wx:if="{{b.checkinText !== '签到已结束'}}" class="member-meta">到店后扫描工作人员出示的签到码。</view>
       <button wx:if="{{!b.canCheckin && b.checkinText !== '签到已结束'}}" class="member-action quiet refresh-checkin" bindtap="refreshCheckin" disabled="{{cancelling}}">刷新签到状态</button>
     </view>
-    <view wx:if="{{b.feeText}}" class="member-card">
+    <view wx:if="{{b.feeText}}" class="cancel-rule">
       <view class="member-heading">取消约定</view>
       <view class="member-meta">{{b.feeText}}</view>
     </view>
 
-    <view wx:if="{{b.canCancel || b.canCheckin || b.canReview}}" class="footer">
+    <view wx:if="{{b.canCancel || b.canCheckin || b.canReview}}" class="member-footer">
       <button wx:if="{{b.canCancel}}" class="member-action secondary" bindtap="cancel" disabled="{{cancelling}}">{{cancelling ? '处理中…' : '取消预约'}}</button>
-      <button wx:if="{{b.canCheckin}}" class="member-action" bindtap="checkin">去签到</button>
+      <button wx:if="{{b.canCheckin}}" class="member-action" bindtap="checkin"><image class="member-icon" src="/assets/uni/icons/scan-white.png" />去签到</button>
       <button wx:if="{{b.canReview}}" class="member-action" bindtap="review">去评价</button>
     </view>
   </block>

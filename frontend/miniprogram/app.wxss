@@ -1,79 +1,70 @@
-/* app.wxss —— 优仪普拉提品牌主题 */
+/* uni Pilates */
 page {
-  --bg: #FAF7F2;           /* 米白 */
-  --card: #FFFFFF;
-  --cream: #F4EEE5;        /* 奶油 */
-  --sage: #7A8B6F;         /* 鼠尾草绿(主强调) */
-  --sage-deep: #5F7057;
-  --brown: #B49B7F;        /* 暖棕 */
-  --text: #4A423A;         /* 深灰 */
-  --text-light: #9A8F82;
-  --line: #EDE6DC;
-  --danger: #C08572;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 28rpx;
-  line-height: 1.6;
+  --paper: #fcfaf6;
+  --almond: #f2ebe3;
+  --silk: #f3e8e2;
+  --ink: #2e2220;
+  --wine: #692432;
+  --quiet: #75665e;
+  --light: #e4d9ce;
+  --song: "Songti SC", STSong, "Noto Serif CJK SC", serif;
+  --latin: Baskerville, "Times New Roman", serif;
+  --bg: var(--paper);
+  --card: #fffdfa;
+  --cream: var(--almond);
+  --sage: var(--wine);
+  --sage-deep: var(--wine);
+  --brown: #88493f;
+  --text: var(--ink);
+  --text-light: var(--quiet);
+  --line: var(--light);
+  --danger: #a23d2f;
+  background: var(--paper);
+  color: var(--ink);
+  font: 28rpx/1.55 "PingFang SC", "Helvetica Neue", sans-serif;
 }
-
-.container { padding: 24rpx; }
+.container { padding: 32rpx; }
 .card {
   background: var(--card);
-  border-radius: 20rpx;
+  border-radius: 24rpx;
   padding: 28rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 4rpx 16rpx rgba(74, 66, 58, 0.05);
 }
 .section-title {
-  font-size: 32rpx;
-  font-weight: 600;
+  font: 600 36rpx/1.4 var(--song);
   margin: 8rpx 0 20rpx;
-  display: flex;
-  align-items: center;
-}
-.section-title::before {
-  content: '';
-  width: 8rpx; height: 32rpx;
-  background: var(--sage);
-  border-radius: 4rpx;
-  margin-right: 14rpx;
 }
 .tag {
   display: inline-block;
-  font-size: 22rpx;
-  color: var(--sage-deep);
-  background: #EFF3EC;
-  border-radius: 8rpx;
-  padding: 4rpx 14rpx;
+  background: var(--silk);
+  color: var(--wine);
+  font-size: 23rpx;
+  border-radius: 32rpx;
+  padding: 5rpx 16rpx;
   margin-right: 12rpx;
 }
-.btn-primary {
-  background: var(--sage);
-  color: #fff;
-  border-radius: 44rpx;
-  font-size: 30rpx;
-  padding: 20rpx 0;
-  text-align: center;
-  border: none;
-}
-.btn-primary[disabled] { background: #C9CDBF; }
-.btn-plain {
-  background: transparent;
-  color: var(--sage-deep);
-  border: 2rpx solid var(--sage);
-  border-radius: 44rpx;
-  font-size: 28rpx;
-  padding: 16rpx 0;
+.btn-primary, .btn-plain {
+  box-sizing: border-box;
+  border: 2rpx solid var(--wine);
+  border-radius: 60rpx;
+  font-size: 29rpx;
+  line-height: 1.45;
+  padding: 20rpx 28rpx;
   text-align: center;
 }
-.muted { color: var(--text-light); font-size: 24rpx; }
-.price { color: var(--brown); font-weight: 600; }
-.divider { height: 2rpx; background: var(--line); margin: 24rpx 0; }
-.empty {
-  text-align: center;
-  color: var(--text-light);
-  padding: 120rpx 0;
-  font-size: 26rpx;
+.btn-primary { color: #fff; background: var(--wine); }
+.btn-plain { color: var(--wine); background: transparent; }
+.btn-primary::after, .btn-plain::after { border: 0; }
+.btn-primary[disabled] { background: var(--light); border-color: var(--light); color: var(--quiet); }
+.muted { color: var(--quiet); font-size: 25rpx; }
+.price { color: var(--wine); font-weight: 600; }
+.divider { height: 1rpx; background: var(--light); margin: 24rpx 0; }
+.empty { text-align: center; color: var(--quiet); padding: 120rpx 0; font-size: 26rpx; }
+.avatar { border-radius: 50%; background: var(--almond); }
+.coach-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wine);
+  font: 600 30rpx var(--song);
 }
-.avatar { border-radius: 50%; background: var(--cream); }
-.coach-avatar-fallback { display: flex; align-items: center; justify-content: center; color: var(--sage-deep); font-weight: 600; font-size: 30rpx; }

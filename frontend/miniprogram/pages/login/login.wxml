@@ -1,27 +1,37 @@
-<view class="member-page login-page">
-  <view class="hero">
-    <view class="brand">优仪普拉提</view>
-    <view class="slogan">让身体回到更舒展的状态</view>
-  </view>
-
-  <view class="member-card login-member-card">
-    <checkbox-group bindchange="onAgreementChange">
-      <label class="agreement">
-        <checkbox class="agreement-check" value="policy" checked="{{agreed}}" color="#40563b" />
-        <text>我已阅读并同意相关条款</text>
-      </label>
-    </checkbox-group>
-    <view class="policy-links">
-      <button class="member-action quiet" bindtap="openAgreement">用户协议</button>
-      <button class="member-action quiet" bindtap="openPrivacy">隐私政策</button>
+<view class="login-page">
+  <view class="hero" style="padding-top: {{menuBottom}}px">
+    <image class="photo" mode="widthFix" src="/assets/uni/login.jpg" aria-hidden="true" />
+    <image class="reflection" style="top: {{menuBottom}}px" mode="widthFix" src="/assets/uni/login.jpg" aria-hidden="true" />
+    <view class="brand" style="top: {{menuBottom + 14}}px">
+      <image class="wordmark" mode="aspectFit" src="/assets/uni/uni.png" aria-label="uni" />
+      <view class="english">PILATES</view>
+      <view>优仪普拉提</view>
     </view>
-    <button class="member-action wx-btn" loading="{{wechatLoggingIn}}" disabled="{{wechatLoggingIn || loggingIn}}" bindtap="wechatLogin">微信一键登录</button>
-    <button wx:if="{{studioLedger}}" class="member-action secondary claim-link" bindtap="openClaim">绑定门店会员档案</button>
+  </view>
+  <view class="login-panel">
+    <view class="slogan">让身体回到更舒展的状态</view>
+    <view class="policy">
+      <checkbox-group bindchange="onAgreementChange">
+        <label class="agreement">
+          <checkbox class="agreement-check" value="policy" checked="{{agreed}}" color="#692432" />
+          我已阅读并同意
+        </label>
+      </checkbox-group>
+      <button class="policy-link" bindtap="openAgreement">《用户协议》</button>
+      <text>和</text>
+      <button class="policy-link" bindtap="openPrivacy">《隐私政策》</button>
+    </view>
+    <button class="member-action wx-btn" loading="{{wechatLoggingIn}}" disabled="{{wechatLoggingIn || loggingIn}}" bindtap="wechatLogin">
+      <image wx:if="{{!wechatLoggingIn}}" src="/assets/uni/icons/wechat.png" mode="aspectFit" class="wechat" />微信一键登录
+    </button>
+    <view class="login-links">
+      <button wx:if="{{studioLedger}}" class="policy-link claim-link" bindtap="openClaim">绑定门店会员档案</button>
+      <button class="policy-link" aria-expanded="{{showStaffLogin}}" bindtap="toggleStaffLogin">{{showStaffLogin ? '收起员工登录' : '教练 / 员工登录'}}</button>
+    </view>
   </view>
 
   <!-- 教练/员工登录(折叠) -->
   <view class="staff">
-    <view class="staff-toggle" bindtap="toggleStaffLogin">教练 / 员工登录 ›</view>
     <view hidden="{{!showStaffLogin}}" class="member-card staff-card">
       <form class="staff-form" bindsubmit="accountLogin">
         <text class="member-meta sub">首次登录后可在教练工作台绑定微信，之后即可微信一键登录</text>

@@ -1,8 +1,9 @@
 const api = require('../../services/api');
 const http = require('../../utils/request');
 const { bookingGroups, bookingDisplay, scheduleDisplay, typeLabels } = require('../../utils/member-booking');
-const { bannerImageMode } = require('../../utils/banner-image');
-const { localDate } = require('../../utils/util');
+const { bannerImageMode, presetBanner } = require('../../utils/banner-image');
+const { courseImage, coachAvatar } = require('../../utils/visuals');
+const { localDate, weekday } = require('../../utils/util');
 
 Page({
   data: {
@@ -51,7 +52,7 @@ Page({
       if (!this.bookedScheduleIds?.has(String(row.id))) byDate.get(row.courseDate)?.push(row);
     });
     const days = Array.from(byDate, entry => ({
-      date: entry[0], label: entry[0].slice(5).replace('-', '/'), count: entry[1].length
+      date: entry[0], label: weekday(entry[0]), day: entry[0].slice(8), count: entry[1].length
     }));
     const date = byDate.has(selectedDate) ? selectedDate : (days.find(day => day.count) || days[0]).date;
     const rows = byDate.get(date);
@@ -75,15 +76,21 @@ Page({
         const hotCourses = new Map();
         (data.hotCourses || []).forEach(item => {
           if (item.enabled !== false && item.enabled !== 0 && item.courseId && item.courseName && !hotCourses.has(item.courseId)) {
-            hotCourses.set(item.courseId, { ...item, typeText: typeLabels[item.courseType] || '' });
+            hotCourses.set(item.courseId, {
+              ...item, courseCover: courseImage(item.courseName, item.courseCover),
+              typeText: typeLabels[item.courseType] || ''
+            });
           }
         });
         this.setData({
-          banners: (data.banners || []).filter(item => item.imageUrl?.trim()),
+          banners: (data.banners || []).filter(item => item.imageUrl?.trim()).map(item => ({
+            ...item, presetImage: presetBanner(item.imageUrl),
+            signature: item.imageUrl === '/assets/banner/main.png' && (!item.title || item.title === '优仪普拉提')
+          })),
           hotCourses: Array.from(hotCourses.values()),
           coaches: (data.coaches || [])
             .filter(item => item.enabled !== false && item.enabled !== 0 && item.coachId && item.coachName)
-            .map(item => ({ ...item, initial: Array.from(item.coachName.trim())[0] || '' })),
+            .map(item => ({ ...item, avatar: coachAvatar(item.avatar), initial: Array.from(item.coachName.trim())[0] || '' })),
           articles: data.articles || []
         });
       }).catch(() => {
@@ -93,6 +100,14 @@ Page({
         if (request === this.contentRequest && studio) this.setData({ studio, slogan: studio.slogan || this.data.slogan });
       }).catch(() => {})
     ]);
+  },
+  openBanner(e) {
+    const banner = this.data.banners[e.currentTarget.dataset.index];
+    const pages = { COURSE: 'course-detail', ARTICLE: 'article-detail', PACKAGE: 'package-detail' };
+    const page = pages[banner?.linkType];
+    if (page && /^\d+$/.test(banner.linkValue)) {
+      wx.navigateTo({ url: '/pages/' + page + '/' + page + '?id=' + banner.linkValue });
+    }
   },
   onBannerImageLoad(e) {
     const { id, image } = e.currentTarget.dataset;
@@ -109,21 +124,25 @@ Page({
   onCourseCoverError(e) {
     const { id, image } = e.currentTarget.dataset;
     const index = this.data.hotCourses.findIndex(item => String(item.courseId) === String(id) && item.courseCover === image);
-    if (index >= 0) this.setData({ [`hotCourses[${index}].courseCover`]: '' });
+    if (index < 0) return;
+    const fallback = courseImage(this.data.hotCourses[index].courseName);
+    if (image !== fallback) this.setData({ [`hotCourses[${index}].courseCover`]: fallback });
   },
   goCourse() {
     if (this.data.selectedDate) getApp().courseTabDate = this.data.selectedDate;
     wx.switchTab({ url: '/pages/course/course' });
   },
-  goMyBookings() {
+  openNextBooking() {
+    const next = this.data.nextBooking;
+    if (!next) return;
+    if (next.canCheckin) {
+      wx.navigateTo({ url: '/pages/booking-detail/booking-detail?id=' + next.id });
+      return;
+    }
     getApp().bookingTab = 'upcoming';
     wx.switchTab({ url: '/pages/booking/booking' });
   },
   goPrivate() { wx.navigateTo({ url: '/pages/private-booking/private-booking' }); },
-  goBooking() {
-    const next = this.data.nextBooking;
-    if (next) wx.navigateTo({ url: '/pages/booking-detail/booking-detail?id=' + next.id });
-  },
   checkin() {
     const next = this.data.nextBooking;
     if (next?.canCheckin) wx.navigateTo({ url: '/pages/checkin/checkin?bookingId=' + next.id });

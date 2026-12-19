@@ -5,17 +5,20 @@
   </view>
 
   <block wx:elif="{{coach}}">
-    <view class="member-card coach-head">
+    <view class="coach-head">
       <image wx:if="{{coach.avatar}}" class="coach-portrait" src="{{coach.avatar}}" mode="aspectFill" binderror="onAvatarError" />
       <view wx:else class="coach-portrait coach-initial">{{coach.initial}}</view>
-      <view class="coach-name">{{coach.name}}</view>
+      <view class="member-between">
+        <view class="member-title">{{coach.name}}</view>
+        <view wx:if="{{reviews.length && coach.rating > 0}}" class="member-text-link">
+          <image class="member-arrow" src="/assets/uni/icons/star.png" />{{coach.rating}}
+        </view>
+      </view>
       <view wx:if="{{coach.credentials}}" class="member-meta">{{coach.credentials}}</view>
-      <text wx:if="{{reviews.length && coach.rating > 0}}" class="coach-rating">★ {{coach.rating}}</text>
     </view>
 
-    <view wx:if="{{coach.specialties.length || coach.introduction}}" class="member-card coach-content">
+    <view wx:if="{{coach.specialties.length || coach.introduction}}" class="coach-content">
       <view wx:if="{{coach.specialties.length}}">
-        <view class="member-heading">专业方向</view>
         <view class="specialties">
           <text class="member-pill" wx:for="{{coach.specialties}}" wx:key="*this">{{item}}</text>
         </view>
@@ -26,14 +29,14 @@
       </view>
     </view>
 
-    <view class="member-card coach-content" wx:if="{{coach.certificates.length}}">
+    <view class="coach-content" wx:if="{{coach.certificates.length}}">
       <view class="member-heading">认证证书</view>
       <view class="coach-data-row" wx:for="{{coach.certificates}}">
-        <view>{{item.name}}</view>
+        <view class="certificate"><image class="member-icon" src="/assets/uni/icons/award.png" />{{item.name}}</view>
         <view wx:if="{{item.issuer}}" class="member-meta">{{item.issuer}}</view>
       </view>
     </view>
-    <view class="member-card coach-content" wx:if="{{reviews.length}}">
+    <view class="coach-content" wx:if="{{reviews.length}}">
       <view class="member-heading">学员评价</view>
       <view class="coach-data-row" wx:for="{{reviews}}" wx:key="id">
         <text class="coach-review-score" wx:if="{{item.coachScore > 0}}">★ {{item.coachScore}}</text>
@@ -41,7 +44,7 @@
       </view>
     </view>
 
-    <view class="coach-booking">
+    <view class="member-footer">
       <button class="member-action coach-book-button" bindtap="book">预约私教</button>
     </view>
   </block>

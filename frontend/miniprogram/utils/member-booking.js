@@ -1,5 +1,6 @@
 const { localDate, weekday } = require('./util');
 const { money, cancellationNotice } = require('./studio-ledger');
+const { courseImage } = require('./visuals');
 
 const difficultyLabels = { BEGINNER: '入门', JUNIOR: '初级', INTERMEDIATE: '中级', ADVANCED: '进阶' };
 const typeLabels = { GROUP: '小班课', PRIVATE: '私教课' };
@@ -67,7 +68,9 @@ function bookingDisplay(booking, now = Date.now()) {
   const active = studioTimestamp(booking.courseDate, booking.endTime) > now;
   return {
     ...booking,
+    imageUrl: courseImage(booking.courseName, booking.courseCover || booking.cover),
     dayText: dateLabel(booking.courseDate, now),
+    startText: booking.startTime?.slice(0, 5) || '',
     inProgress: started && active,
     timeText: [booking.startTime, booking.endTime].filter(Boolean).map(time => time.slice(0, 5)).join(' – '),
     checkinText: checkinHint(booking, now),
@@ -78,7 +81,9 @@ function bookingDisplay(booking, now = Date.now()) {
 function scheduleDisplay(schedule) {
   return {
     ...schedule,
+    imageUrl: courseImage(schedule.courseName, schedule.courseCover || schedule.cover),
     dayText: dateLabel(schedule.courseDate),
+    weekday: schedule.courseDate ? weekday(schedule.courseDate) : '',
     timeText: [schedule.startTime, schedule.endTime].filter(Boolean).map(time => time.slice(0, 5)).join(' – '),
     difficultyText: difficultyLabels[schedule.difficulty] || '',
     typeText: typeLabels[schedule.courseType] || ''

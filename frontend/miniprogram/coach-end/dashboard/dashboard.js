@@ -1,6 +1,6 @@
 // coach-end/dashboard/dashboard.js —— 教练工作台
 const api = require('../api');
-const { formatDate } = require('../../utils/util');
+const { localDate } = require('../../utils/util');
 
 Page({
   data: { today: [], pending: [], coachName: '', loggedIn: false, stats: null },
@@ -9,7 +9,7 @@ Page({
       this.setData({ loggedIn: false });
       return;
     }
-    this.setData({ loggedIn: true, coachName: wx.getStorageSync('coachName') || '教练' });
+    this.setData({ loggedIn: true, todayDate: localDate(), coachName: wx.getStorageSync('coachName') || '教练' });
     this.setData({ canHandleLateFees: false });
     if (wx.getStorageSync('coachToken')) {
       api.get('/api/studio/late-fees/access').then(value => this.setData({ canHandleLateFees: value })).catch(() => {});

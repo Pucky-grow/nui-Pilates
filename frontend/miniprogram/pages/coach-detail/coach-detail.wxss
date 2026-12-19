@@ -1,43 +1,25 @@
 @import "../../styles/member.wxss";
-
-.coach-page { padding-bottom: 136rpx; padding-bottom: calc(136rpx + env(safe-area-inset-bottom)); }
-.coach-head {
+.coach-page { padding-bottom: calc(174rpx + env(safe-area-inset-bottom)); }
+.coach-portrait { display: block; width: 100%; height: 545rpx; margin-bottom: 32rpx; border-radius: 30rpx; }
+.coach-initial {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 40rpx 28rpx 34rpx;
-  background: #ebf0e5;
-  text-align: center;
-}
-.coach-portrait {
-  display: block;
-  box-sizing: border-box;
-  width: 152rpx;
-  height: 152rpx;
-  border: 5rpx solid #fff;
+  justify-content: center;
+  background: var(--almond);
+  color: var(--wine);
+  height: 202rpx;
+  width: 202rpx;
+  font: 600 56rpx var(--song);
   border-radius: 50%;
-  background: #dce6d6;
 }
-.coach-initial { display: flex; align-items: center; justify-content: center; color: #40563b; font-size: 34rpx; font-weight: 650; }
-.coach-name { font-size: 40rpx; font-weight: 650; margin: 16rpx 0 4rpx; color: #354731; }
-.coach-rating { margin-top: 8rpx; color: #6a5537; font-size: 25rpx; font-weight: 600; }
-.coach-content { overflow-wrap: break-word; }
-.specialties { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 14rpx; }
-.coach-intro { margin-top: 24rpx; }
+.coach-head .member-title { font-size: 50rpx; }
+.coach-head .member-meta { margin-top: 10rpx; }
+.coach-content { padding: 30rpx 0; border-bottom: 1rpx solid var(--light); }
+.specialties { display: flex; flex-wrap: wrap; gap: 14rpx; }
+.coach-intro { margin-top: 32rpx; }
 .coach-intro:first-child { margin-top: 0; }
-.coach-bio { margin-top: 12rpx; line-height: 1.7; white-space: pre-line; }
-.coach-data-row { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #e9e5dc; }
-.coach-review-score { color: #6a5537; font-weight: 600; }
+.coach-bio { margin-top: 12rpx; line-height: 1.8; color: #675950; white-space: pre-line; }
+.coach-data-row { margin-top: 20rpx; }
+.certificate { display: flex; align-items: center; gap: 16rpx; }
+.coach-review-score { color: var(--wine); font-weight: 600; }
 .review-content { white-space: pre-line; }
-.coach-booking {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 16rpx 28rpx 20rpx;
-  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  border-top: 1rpx solid #e9e5dc;
-  background: #faf7f2;
-  z-index: 2;
-}
-.coach-book-button { width: 100%; min-height: 84rpx; }

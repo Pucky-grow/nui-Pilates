@@ -1,0 +1,27 @@
+.uni-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding-left: 42rpx;
+  color: var(--wine);
+  background: var(--paper);
+  font-family: var(--song);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wordmark { width: 96rpx; height: 56rpx; }
+.studio-name { font-size: 31rpx; letter-spacing: 3rpx; padding-left: 22rpx; border-left: 1rpx solid #bca39c; }
+.page-title { color: var(--ink); font-size: 49rpx; }
+.english { width: 152rpx; height: 36rpx; margin-top: 6rpx; }
+.bookings { height: 48rpx; margin-top: 15rpx; }
+@media (min-width: 540px) {
+  .page-title { font-size: 29px; }
+  .studio-name { font-size: 18px; }
+  .wordmark { width: 55px; height: 32px; }
+  .english { width: 88px; max-height: 28px; }
+}

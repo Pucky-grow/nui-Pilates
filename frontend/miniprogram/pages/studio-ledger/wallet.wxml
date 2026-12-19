@@ -1,0 +1,18 @@
+<template name="wallet">
+  <view class="wallet">
+    <image class="wallet-lines" src="/assets/uni/lines.png" mode="scaleToFill" aria-hidden="true" />
+    <view class="member-between wallet-heading">
+      <view class="wallet-title">可用余额</view>
+      <text wx:if="{{link}}" class="wallet-link">余额与账单　›</text>
+      <image wx:else class="wallet-brand" src="/assets/uni/uni-light.png" mode="aspectFit" aria-label="uni" />
+    </view>
+    <view wx:if="{{loading}}" class="wallet-note">正在读取余额…</view>
+    <view wx:elif="{{error}}" class="wallet-note">{{error}}</view>
+    <view wx:else class="wallet-accounts">
+      <view wx:for="{{accounts}}" wx:key="bucket" class="wallet-account">
+        <view class="wallet-label">{{item.name}}</view>
+        <view class="wallet-amount">{{item.amount}}</view>
+      </view>
+    </view>
+  </view>
+</template>

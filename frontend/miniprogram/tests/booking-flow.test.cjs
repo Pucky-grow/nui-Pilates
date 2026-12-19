@@ -8,10 +8,24 @@ const scheduleForm = require('../utils/schedule-form');
 const memberBooking = require('../utils/member-booking');
 const memberLedger = require('../utils/member-ledger');
 const studioLedger = require('../utils/studio-ledger');
+const pageHelpers = {
+  'schedule-form': scheduleForm,
+  'member-booking': memberBooking,
+  'member-ledger': memberLedger,
+  'studio-ledger': studioLedger,
+  'banner-image': require('../utils/banner-image'),
+  visuals: require('../utils/visuals'),
+  util
+};
 function page(file, api, http={login:()=>Promise.resolve()}, wxOverrides={}, vmOverrides={}) {
   let definition; const navigations=[], app = {};
   const wx={showToast(){},redirectTo:x=>navigations.push(x.url),navigateTo:x=>navigations.push(x.url),navigateBack(){},...wxOverrides};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{Page:p=>definition=p,getApp:()=>app,require:name=>name.includes('services/api')||name==='../api'?api:name.includes('request')?http:name.endsWith('/schedule-form')?scheduleForm:name.endsWith('/member-booking')?memberBooking:name.endsWith('/member-ledger')?memberLedger:name.endsWith('/studio-ledger')?studioLedger:util,wx,console,Date,Promise,setTimeout,clearTimeout,...vmOverrides});
+  function pageRequire(name) {
+    if (name.includes('services/api') || name === '../api') return api;
+    if (name.includes('request')) return http;
+    return pageHelpers[path.basename(name)] || util;
+  }
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{Page:p=>definition=p,getApp:()=>app,require:pageRequire,wx,console,Date,Promise,setTimeout,clearTimeout,...vmOverrides});
   const instance={data:JSON.parse(JSON.stringify(definition.data)),setData(update){Object.assign(this.data,update);}};
   for(const [key,value] of Object.entries(definition))if(typeof value==='function')instance[key]=value.bind(instance);
   return {instance,navigations};
@@ -124,6 +138,53 @@ test('coach selects either course type and arbitrary start minute, then books fo
 test('course failures are distinct from empty results and date selection follows configured window',async()=>{
   const api={bookingRules:async()=>({bookingMode:'FREE',advanceDays:3}),schedules:async()=>{throw {message:'服务不可用'};}};
   const {instance:p}=page('pages/course/course.js',api);await p.onShow();assert.equal(p.data.days.length,4);assert.equal(p.data.error,'服务不可用');assert.equal(p.data.loading,false);
+});
+test('returning to the timetable refreshes booked and cancelled slots, including full classes', async () => {
+  const date = util.localDate(1);
+  const slot = { scheduleId: 42, courseDate: date, startTime: '09:00', endTime: '10:00' };
+  let status = 'BOOKED';
+  const api = {
+    bookingRules: async () => ({ advanceDays: 1, waitlistEnabled: true }),
+    schedules: async ({ date: selected }) => selected === date ? [
+      { id: 42, courseDate: date, bookable: false, bookingStatus: 'FULL' }
+    ] : [],
+    myBookings: async () => [{ ...slot, status }]
+  };
+  const app = { globalData: { token: 'member' }, courseTabDate: date };
+  const { instance: p, navigations } = page('pages/course/course.js', api, undefined, {}, { getApp: () => app });
+  const tap = { currentTarget: { dataset: { id: 42 } } };
+  await p.onShow();
+  assert.equal(p.data.schedules[0].bookedText, '已预约');
+  assert.equal(p.data.schedules[0].canWaitlist, false);
+  p.goDetail(tap);
+  assert.equal(navigations.length, 0);
+  status = 'CANCELLED';
+  await p.onShow();
+  assert.equal(p.data.schedules[0].bookedText, '');
+  assert.equal(p.data.schedules[0].canWaitlist, true);
+  p.goDetail(tap);
+  assert.deepEqual(navigations, ['/pages/booking-confirm/booking-confirm?scheduleId=42']);
+});
+test('home only replaces preset banners and keeps studio uploads and their destination', async () => {
+  const uploaded = 'https://example.org/assets/banner/main.png';
+  const api = {
+    studio: async () => ({}),
+    home: async () => ({ banners: [
+      { id: 1, imageUrl: '/assets/banner/main.png' },
+      { id: 2, imageUrl: '/assets/banner/posture.png' },
+      { id: 3, imageUrl: uploaded, linkType: 'COURSE', linkValue: '4' }
+    ] })
+  };
+  const { instance: p, navigations } = page('pages/index/index.js', api);
+  await p.loadContent();
+  const [main, posture, custom] = p.data.banners;
+  assert.equal(main.signature, true);
+  assert.equal(posture.presetImage, '/assets/uni/stretch.jpg');
+  assert.equal(custom.imageUrl, uploaded);
+  assert.equal(custom.signature, false);
+  assert.equal(custom.presetImage, '');
+  p.openBanner({ currentTarget: { dataset: { index: 2 } } });
+  assert.deepEqual(navigations, ['/pages/course-detail/course-detail?id=4']);
 });
 test('unbookable confirmation cannot submit',async()=>{
   let calls=0;const api={bookingRules:async()=>({bookingMode:'FREE'}),scheduleDetail:async()=>({bookable:false,bookingStatus:'DEADLINE'}),createBooking:()=>calls++};
@@ -263,12 +324,29 @@ test('home keeps the next booking and all dates available after booking', async 
   assert.equal(p.data.availableTotal, 5);
   assert.equal(queries, 2);
 });
-test('booking result can return to the original list or open the confirmed booking', () => {
+test('home opens upcoming bookings before check-in and offers details and scan when open', () => {
+  const app = {};
+  let switched;
+  const { instance: p, navigations } = page('pages/index/index.js', {}, undefined,
+    { switchTab: ({ url }) => { switched = url; } }, { getApp: () => app });
+  p.setData({ nextBooking: { id: 51, canCheckin: false } });
+  p.openNextBooking();
+  assert.equal(switched, '/pages/booking/booking');
+  assert.equal(app.bookingTab, 'upcoming');
+  p.checkin();
+  assert.equal(navigations.length, 0);
+  p.setData({ nextBooking: { id: 51, canCheckin: true } });
+  p.openNextBooking();
+  p.checkin();
+  assert.deepEqual(navigations, ['/pages/booking-detail/booking-detail?id=51', '/pages/checkin/checkin?bookingId=51']);
+});
+test('booking result can return to the original list or open the confirmed booking', async () => {
   let back = 0;
   let stack = [{}, {}];
-  const { instance: p, navigations } = page('pages/booking-success/booking-success.js', {}, undefined,
+  const { instance: p, navigations } = page('pages/booking-success/booking-success.js', { bookingDetail: async () => ({ id: 21, courseName: '核心训练' }) }, undefined,
     { navigateBack: () => { back++; } }, { getCurrentPages: () => stack });
-  p.onLoad({ id: '21', private: '1' });
+  await p.onLoad({ id: '21', private: '1' });
+  assert.equal(p.data.booking.courseName, '核心训练');
   p.continueBooking();
   assert.equal(back, 1);
   p.viewBooking();

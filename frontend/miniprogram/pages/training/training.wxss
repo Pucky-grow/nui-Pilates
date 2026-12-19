@@ -1,5 +1,9 @@
-.stats { display: flex; }
-.stat { flex: 1; text-align: center; display: flex; flex-direction: column; gap: 4rpx; }
-.stat .n { font-size: 40rpx; font-weight: 700; color: var(--sage-deep); }
-.t-head { display: flex; justify-content: space-between; font-weight: 600; }
-.training-notes { white-space: pre-wrap; }
+@import "../../styles/member.wxss";
+.training-art { width: 100%; height: 244rpx; display: block; border-radius: 28rpx; }
+.stats { display: flex; text-align: center; color: var(--quiet); font-size: 23rpx; }
+.stats, .record { padding: 42rpx 0; border-bottom: 1rpx solid var(--light); }
+.stat { flex: 1; }
+.stat + .stat { border-left: 1rpx solid var(--light); }
+.n { font: 50rpx/1.2 var(--latin); color: var(--wine); margin-bottom: 8rpx; }
+.line { display: flex; gap: 26rpx; margin-top: 22rpx; white-space: pre-line; }
+.line text { flex-shrink: 0; color: var(--quiet); }

@@ -1,15 +1,8 @@
+<import src="./wallet.wxml" />
 <view class="member-page">
-  <view class="member-card balance">
-    <view class="member-heading">可用余额</view>
-    <view wx:if="{{walletLoading}}" class="balance-meta">正在读取余额…</view>
-    <view wx:elif="{{walletError}}" class="balance-meta">{{walletError}}<button class="member-action secondary" bindtap="loadWallet">重试余额</button></view>
-    <view wx:else class="balance-grid">
-      <view wx:for="{{accounts}}" wx:key="bucket" class="balance-item">
-        <view class="balance-amount">{{item.amount}}</view>
-        <view class="balance-meta">{{item.name}}</view>
-      </view>
-    </view>
-  </view>
+  <template is="wallet" data="{{accounts, loading: walletLoading, error: walletError}}" />
+  <button wx:if="{{walletError}}" class="member-action quiet" bindtap="loadWallet">重试余额</button>
+
   <view class="member-tabs">
     <button wx:for="{{tabOptions}}" wx:key="key" class="member-chip {{tab === item.key ? 'selected' : ''}}" aria-pressed="{{tab === item.key}}" data-tab="{{item.key}}" bindtap="selectTab">{{item.label}}</button>
   </view>

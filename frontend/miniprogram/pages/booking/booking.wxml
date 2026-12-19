@@ -1,4 +1,6 @@
-<view class="member-page">
+<uni-header title="我的预约" english="bookings" />
+<import src="./medallion.wxml" />
+<view class="member-page bookings">
   <view class="member-tabs">
     <button class="member-chip {{tab === 'upcoming' ? 'selected' : ''}}" aria-pressed="{{tab === 'upcoming'}}" data-tab="upcoming" bindtap="selectTab">待上课</button>
     <button class="member-chip {{tab === 'history' ? 'selected' : ''}}" aria-pressed="{{tab === 'history'}}" data-tab="history" bindtap="selectTab">历史预约</button>
@@ -7,41 +9,71 @@
   <view wx:if="{{loading}}" class="member-state">正在查看预约…</view>
   <view wx:elif="{{error}}" class="member-state">{{error}}<button class="member-action secondary" bindtap="load">重新加载</button></view>
   <block wx:elif="{{tab === 'upcoming'}}">
-    <view wx:if="{{!nextBooking}}" class="member-card member-state">
-      暂时没有待上课的预约
-      <button class="member-action" bindtap="goCourse">看看可约课程</button>
+    <view wx:if="{{!nextBooking}}" class="no-booking">
+      <template is="medallion" data="{{photo: 'ball'}}" />
+      <view class="member-title">暂无待上课的预约</view>
+      <button class="member-action browse" bindtap="goCourse">查看可约课程</button>
     </view>
     <block wx:else>
-      <view class="member-card next-booking">
-        <view class="member-between"><text class="next-label">{{nextBooking.inProgress ? '进行中' : '最近一节'}}</text><text class="member-pill">{{statusText[nextBooking.status]}}</text></view>
-        <view class="next-time">{{nextBooking.dayText}} {{nextBooking.timeText}}</view>
-        <view class="member-title">{{nextBooking.courseName}}</view>
-        <view class="next-label">{{nextBooking.coachName}}<text wx:if="{{nextBooking.classroomName}}"> · {{nextBooking.classroomName}}</text></view>
-        <view wx:if="{{nextBooking.checkinText}}" class="next-label">{{nextBooking.checkinText}}</view>
-        <view class="booking-actions">
-          <button wx:if="{{nextBooking.canCheckin}}" class="member-action sign-in" bindtap="checkin">去签到</button>
-          <button class="member-action {{nextBooking.canCheckin ? 'quiet' : 'secondary'}}" bindtap="goDetail" data-id="{{nextBooking.id}}">预约详情</button>
+      <view class="next-booking">
+        <view class="next-art">
+          <image src="/assets/uni/studio.jpg" class="next-photo" mode="aspectFill" aria-hidden="true" />
+          <view class="next-when">
+            <view>{{nextBooking.weekday}}　{{nextBooking.dateText}}<text wx:if="{{nextBooking.inProgress}}">　进行中</text></view>
+            <view class="next-time">{{nextBooking.timeText}}</view>
+          </view>
+        </view>
+        <view class="next-info">
+          <view class="member-between">
+            <view class="member-title">{{nextBooking.courseName}}</view>
+            <text class="member-pill">{{statusText[nextBooking.status]}}</text>
+          </view>
+          <view class="next-meta member-meta">
+            <text class="detail" wx:if="{{nextBooking.coachName}}">{{nextBooking.coachName}}</text>
+            <text class="detail" wx:if="{{nextBooking.classroomName}}">{{nextBooking.classroomName}}</text>
+            <text class="detail" wx:if="{{nextBooking.checkinText}}">{{nextBooking.checkinText}}</text>
+          </view>
+          <view class="booking-actions">
+            <button class="member-action {{nextBooking.canCheckin ? 'secondary' : ''}}" bindtap="goDetail" data-id="{{nextBooking.id}}">预约详情</button>
+            <button wx:if="{{nextBooking.canCheckin}}" class="member-action" bindtap="checkin">
+              <image class="scan-icon" src="/assets/uni/icons/scan-white.png" aria-hidden="true" />去签到
+            </button>
+          </view>
         </view>
       </view>
-      <view wx:if="{{upcoming.length}}" class="member-heading member-section">后续预约</view>
-      <view wx:for="{{upcoming}}" wx:key="id" class="member-card booking-row" bindtap="goDetail" data-id="{{item.id}}">
-        <view class="member-between"><text class="member-heading">{{item.courseName}}</text><text class="member-pill">{{statusText[item.status]}}</text></view>
-        <view class="booking-time">{{item.dayText}} {{item.timeText}}</view>
-        <view class="member-meta">{{item.coachName}}<text wx:if="{{item.classroomName}}"> · {{item.classroomName}}</text></view>
+      <view wx:if="{{upcoming.length}}" class="member-heading list-title">后续预约</view>
+      <view wx:for="{{upcoming}}" wx:key="id" class="booking-row" bindtap="goDetail" data-id="{{item.id}}">
+        <view class="booking-date">
+          <view class="short-date">{{item.shortDate}}</view>
+          <view>{{item.weekday}}</view>
+        </view>
+        <view class="row-copy">
+          <view class="row-heading">{{item.courseName}}</view>
+          <view class="member-meta">{{item.timeText}}　{{item.coachName}}</view>
+          <view wx:if="{{item.classroomName}}" class="member-meta">{{item.classroomName}}</view>
+        </view>
+        <text class="booking-status">{{statusText[item.status]}}</text>
+        <image class="arrow" src="/assets/uni/icons/chevron-right.png" aria-hidden="true" />
       </view>
     </block>
   </block>
   <block wx:else>
     <view wx:if="{{!history.length}}" class="member-state">暂无历史预约</view>
-    <view wx:else class="member-card history-list">
-      <view wx:for="{{history}}" wx:key="id" class="member-line history-row">
-        <view bindtap="goDetail" data-id="{{item.id}}">
-          <view class="member-between"><text class="member-heading">{{item.courseName || '课程预约'}}</text><text class="member-pill history-status">{{statusText[item.status] || '预约记录'}}</text></view>
-          <view class="member-meta">{{item.courseDate}} {{item.timeText}}<text wx:if="{{item.coachName}}"> · {{item.coachName}}</text></view>
+    <block wx:for="{{history}}" wx:key="id">
+      <view wx:if="{{item.monthText && (!index || history[index - 1].monthText !== item.monthText)}}" class="member-heading list-title">{{item.monthText}}</view>
+      <view class="history-row" bindtap="goDetail" data-id="{{item.id}}">
+        <image class="course-art" mode="aspectFill" src="{{item.imageUrl}}" aria-hidden="true" />
+        <view class="row-copy">
+          <view class="member-meta">{{item.shortDate}}　{{item.timeText}}</view>
+          <view class="row-heading">{{item.courseName || '课程预约'}}</view>
+          <view class="member-meta">{{statusText[item.status] || '预约记录'}}<text wx:if="{{item.coachName}}"> · {{item.coachName}}</text></view>
           <view wx:if="{{item.feeText}}" class="member-meta">{{item.feeText}}</view>
         </view>
-        <button wx:if="{{item.status === 'COMPLETED' && item.courseId}}" class="member-action secondary rebook" catchtap="goAgain" data-cid="{{item.courseId}}">再次预约</button>
+        <button wx:if="{{item.status === 'COMPLETED' && item.courseId}}" class="member-action quiet rebook" catchtap="goAgain" data-cid="{{item.courseId}}">
+          再次预约<image class="arrow" src="/assets/uni/icons/arrow-up-right.png" aria-hidden="true" />
+        </button>
+        <image wx:else class="arrow" src="/assets/uni/icons/chevron-right.png" aria-hidden="true" />
       </view>
-    </view>
+    </block>
   </block>
 </view>

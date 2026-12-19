@@ -1,13 +1,46 @@
 @import "../../styles/member.wxss";
-.next-booking { background: #f1f3eb; border: 1rpx solid #dce3d4; }
-.next-label { color: #625d52; font-size: 26rpx; margin-top: 7rpx; }
-.next-time { color: #364b32; font-size: 38rpx; font-weight: 700; margin: 8rpx 0; }
-.booking-actions { display: flex; gap: 14rpx; margin-top: 22rpx; }
-.booking-actions .member-action { flex: 1; }
-.booking-actions .sign-in { flex: 2; min-height: 88rpx; }
-.booking-time { font-size: 29rpx; color: #40563b; font-weight: 650; padding: 4rpx 0; }
-.history-list { padding-top: 4rpx; padding-bottom: 4rpx; }
-.history-row { padding: 22rpx 0; }
-.history-row .member-meta { margin-top: 6rpx; }
-.history-status { background: #f1eee6; color: #625d52; flex-shrink: 0; }
-.rebook { margin-top: 12rpx; margin-left: auto; }
+@import "./medallion.wxss";
+
+.bookings { padding-top: 0; }
+.no-booking { text-align: center; padding-top: 64rpx; }
+.no-booking .browse { margin: 50rpx auto; width: 400rpx; }
+.next-booking { background: #f4ede5; border-radius: 30rpx; overflow: hidden; }
+.next-art { position: relative; }
+.next-photo { display: block; width: 100%; height: 350rpx; }
+.next-when {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(20deg, rgba(20,10,3,.68), transparent 80%);
+  color: #fff;
+  padding: 36rpx;
+}
+.next-time { font: 60rpx/1.15 var(--latin); margin-top: 10rpx; }
+.next-info { padding: 36rpx 32rpx; }
+.next-info .member-pill { background: #ecdbd2; }
+.next-meta { margin-top: 12rpx; color: #65564e; }
+.next-meta .detail + .detail::before { content: '　/　'; }
+.booking-actions { display: flex; gap: 22rpx; margin-top: 34rpx; }
+.booking-actions .member-action { flex: 1; padding: 16rpx 12rpx; }
+.scan-icon { width: 36rpx; height: 36rpx; }
+.list-title { margin: 44rpx 0 12rpx; }
+.booking-row, .history-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 0;
+  border-bottom: 1rpx solid var(--light);
+}
+.booking-date { color: var(--wine); font-size: 24rpx; text-align: center; }
+.short-date { font: 42rpx/1.25 var(--latin); }
+.booking-row .row-copy { border-left: 1rpx solid var(--light); padding-left: 24rpx; }
+.row-copy { flex: 1; min-width: 0; }
+.row-heading { font-size: 29rpx; font-weight: 500; margin: 6rpx 0; }
+.booking-status { color: var(--wine); font-size: 24rpx; }
+.arrow { width: 28rpx; height: 28rpx; }
+.history-row { min-height: 164rpx; }
+.course-art { width: 128rpx; height: 140rpx; border-radius: 18rpx; }
+.history-row .member-meta { font-size: 23rpx; }
+.rebook { padding: 12rpx 0; font-size: 25rpx; gap: 5rpx; }

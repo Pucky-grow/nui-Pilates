@@ -1,7 +1,7 @@
 // admin/banner-edit/banner-edit.js —— 新增/编辑 Banner
 const api = require('../api');
 const { imageContext, uploadManagedImage } = require('../managed-image');
-const { bannerImageMode } = require('../../utils/banner-image');
+const { bannerImageMode, presetBanner } = require('../../utils/banner-image');
 
 const LINK_TYPES = [
   { v: 'NONE', label: '无跳转' },
@@ -28,7 +28,7 @@ Page({
         if (b) {
           const linkIndex = Math.max(0, LINK_TYPES.findIndex(t => t.v === b.linkType));
           this.setData({
-            imageUrl: b.imageUrl || '', imageMode: 'aspectFit', previewFailed: false,
+            imageUrl: b.imageUrl || '', presetImage: presetBanner(b.imageUrl), imageMode: 'aspectFit', previewFailed: false,
             title: b.title || '', subtitle: b.subtitle || '',
             linkType: b.linkType || 'NONE', linkValue: b.linkValue || '',
             sort: String(b.sort == null ? 0 : b.sort), status: b.status || 'ACTIVE', linkIndex
@@ -61,7 +61,7 @@ Page({
     try {
       const imageUrl = await uploadManagedImage(api, selection, { purpose: 'PUBLIC_ASSET' }, [1200, 900, 640, 480, 360]);
       this.imageSelection = null;
-      this.setData({ imageUrl, imageMode: 'aspectFit', previewFailed: false });
+      this.setData({ imageUrl, presetImage: '', imageMode: 'aspectFit', previewFailed: false });
     } catch (error) {
       const canRetryUpload = Boolean(selection.file?.tempFilePath) && error.code !== 'UPLOAD_CONTEXT_CHANGED';
       if (!canRetryUpload) this.imageSelection = null;

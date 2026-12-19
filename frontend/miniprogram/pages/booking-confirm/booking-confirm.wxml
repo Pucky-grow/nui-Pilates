@@ -1,4 +1,5 @@
 <import src="./readiness.wxml" />
+<import src="../../templates/appointment.wxml" />
 <view class="member-page confirmation-page">
   <view wx:if="{{!loading && error}}" class="confirmation-notice">{{error}}</view>
   <view wx:if="{{loading}}" class="member-state">正在确认场次状态…</view>
@@ -9,32 +10,41 @@
   </view>
   <block wx:elif="{{schedule}}">
     <view class="member-card confirmation-summary">
-      <view class="member-between">
-        <view class="member-title">{{schedule.courseName}}</view>
-        <text wx:if="{{schedule.bookable}}" class="member-pill">剩 {{schedule.remaining}} 席</text>
+      <view class="summary-row">
+        <image class="course-photo" src="{{schedule.imageUrl}}" mode="aspectFill" />
+        <view class="summary-copy">
+          <view class="member-heading">{{schedule.courseName}}</view>
+          <view class="member-meta">
+            {{schedule.typeText}}　{{schedule.difficultyText}}
+            <text wx:if="{{schedule.bookable}}">　余 {{schedule.remaining}} 席</text>
+          </view>
+        </view>
       </view>
-      <view class="confirmation-time">{{schedule.courseDate}} {{schedule.timeText}}</view>
-      <view class="member-meta">{{schedule.coachName}}<text wx:if="{{schedule.classroomName}}"> · {{schedule.classroomName}}</text><text wx:if="{{schedule.typeText}}"> · {{schedule.typeText}}</text></view>
-      <view wx:if="{{bookingMode}}" class="member-meta confirmation-payment">{{bookingMode === 'FREE' ? '预约时无需支付' : '使用适用课包预约，优先使用最早到期的课包'}}</view>
+      <view wx:if="{{bookingMode}}" class="member-between confirmation-payment">
+        <text class="member-meta">预约方式</text>
+        <text>{{bookingMode === 'FREE' ? '预约时无需支付' : '使用适用课包预约，优先使用最早到期的课包'}}</text>
+      </view>
     </view>
+    <template is="appointment" data="{{item: schedule, showTime: true}}" />
 
     <view wx:if="{{!schedule.bookable}}" class="member-card">
       <view class="member-heading">{{schedule.unbookableReason || '当前不可预约'}}</view>
     </view>
 
-    <view class="member-card confirmation-details">
+    <view class="confirmation-details">
       <button class="member-action quiet details-toggle" aria-expanded="{{showDetails}}" bindtap="toggleDetails">
-        <text>上课须知与选填信息</text><text>{{showDetails ? '收起' : '展开'}}</text>
+        <text class="member-heading">上课须知</text>
+        <image class="member-arrow" src="/assets/uni/icons/{{showDetails ? 'chevron-up' : 'chevron-down'}}.png" />
       </button>
       <view wx:if="{{showDetails}}" class="details-body">
         <template is="classReadiness" data="{{schedule: schedule}}" />
         <view class="member-meta">首次上课请提前到店。如有身体不适或动作限制，请在课前与教练沟通。</view>
-        <view class="remark-label">训练目标（选填）</view>
+        <view class="remark-label member-heading">训练目标（选填）</view>
         <input class="remark" maxlength="255" placeholder="如体态改善或核心训练" bindinput="onRemark" value="{{remark}}" />
       </view>
     </view>
 
-    <view class="confirmation-footer">
+    <view class="member-footer">
       <button wx:if="{{schedule.bookable}}" class="member-action" disabled="{{submitting}}" bindtap="submit">{{submitting ? '提交中…' : '确认预约'}}</button>
       <button wx:elif="{{waitlistEnabled && schedule.bookingStatus === 'FULL'}}" class="member-action" disabled="{{submitting}}" bindtap="joinWaitlist">{{submitting ? '提交中…' : '加入候补'}}</button>
       <button wx:else class="member-action secondary" bindtap="goCourse">查看其他场次</button>

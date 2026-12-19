@@ -1,0 +1,12 @@
+<view style="height: {{top + height}}px">
+  <view class="uni-header" style="padding-top: {{top}}px; height: {{height}}px; padding-right: {{right}}px">
+    <block wx:if="{{brand}}">
+      <image class="wordmark" src="/assets/uni/uni.png" mode="aspectFit" aria-label="uni" />
+      <text class="studio-name">优仪普拉提</text>
+    </block>
+    <block wx:else>
+      <text class="page-title">{{title}}</text>
+      <image wx:if="{{english}}" class="english {{english}}" mode="aspectFit" src="/assets/uni/{{english}}.png" aria-hidden="true" />
+    </block>
+  </view>
+</view>

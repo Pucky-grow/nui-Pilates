@@ -1,7 +1,9 @@
 @import "../../styles/member.wxss";
-.checkin-page { padding-top: 52rpx; }
-.checkin-card { padding: 36rpx 28rpx; text-align: center; }
-.checkin-card .member-meta, .scan-error { margin-top: 14rpx; }
-.checkin-card button { width: 100%; min-height: 88rpx; margin-top: 26rpx; }
-.sign-mark { margin: 0 auto 16rpx; width: 82rpx; line-height: 82rpx; border-radius: 50%; font-size: 44rpx; background: #eaf0e5; color: #40563b; }
-.scan-error { color: #76492d; }
+@import "../booking/medallion.wxss";
+
+.checkin-page { padding-top: 8vh; text-align: center; }
+.checkin-page .member-title { font-size: 52rpx; letter-spacing: 3rpx; }
+.instructions { margin: 32rpx 0; line-height: 1.85; color: var(--quiet); }
+.checkin-page .member-action { width: 100%; margin: 52rpx 0 28rpx; min-height: 96rpx; }
+.checkin-page .member-meta { margin-top: 24rpx; }
+.scan-error { color: var(--danger); }
